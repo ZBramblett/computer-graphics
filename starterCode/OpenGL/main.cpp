@@ -22,15 +22,6 @@
 // convert ray tracer vec3 (doubles) to glm::vec3 (floats)
 glm::vec3 toGlm(const vec3 &v) { return glm::vec3(v.x(), v.y(), v.z()); }
 
-// places something on a circle around center, turned to face along the circle
-glm::mat4 orbitTransform(const glm::vec3 &center, float radius, float angle)
-{
-  glm::mat4 m = glm::translate(glm::mat4(1.0f), center);
-  m = glm::rotate(m, angle, glm::vec3(0.0f, 1.0f, 0.0f));
-  m = glm::translate(m, glm::vec3(radius, 0.0f, 0.0f));
-  return m;
-}
-
 // makes the normal matrix for a model matrix
 glm::mat4 normalMatrixFor(const glm::mat4 &model)
 {
@@ -110,61 +101,9 @@ int main(void)
   glm::mat4 modelTransform = glm::mat4(1.0);
   glm::mat4 M_normal = glm::inverse(glm::transpose(modelTransform));
 
-  // materials
-  glm::vec3 floorGray(0.5f, 0.5f, 0.5f);
-  glm::vec3 homerYellow(0.9f, 0.8f, 0.2f);
-  glm::vec3 homerSpecular(0.6f, 0.6f, 0.6f);
-  float homerShininess = 32.0f;
-  glm::vec3 shinySpecular(1.0f, 1.0f, 1.0f);
-  float shinyShininess = 200.0f;
-  glm::vec3 sphereRed(0.8f, 0.1f, 0.1f);
-  glm::vec3 satinSpecular(0.6f, 0.6f, 0.6f);
-  float satinShininess = 16.0f;
-  glm::vec3 horseBrown(0.45f, 0.28f, 0.12f);
+  // materials go here
 
   // build scene here
-
-  // floor, two triangles facing up
-  float floorSize = 20.0f;
-  float floorHeight = -0.5f;
-  // clang-format off
-  std::vector<glm::vec3> floorPoints{
-    glm::vec3(-floorSize, floorHeight,  floorSize), glm::vec3( floorSize, floorHeight,  floorSize), glm::vec3( floorSize, floorHeight, -floorSize),
-    glm::vec3(-floorSize, floorHeight,  floorSize), glm::vec3( floorSize, floorHeight, -floorSize), glm::vec3(-floorSize, floorHeight, -floorSize),
-  };
-  // clang-format on
-  auto floor = std::make_shared<GLTriangleMesh>(floorPoints);
-
-  // base home mesh
-  std::vector<glm::vec3> homerPoints = loadOBJ("../../OpenGL/Models/homer.obj");
-  auto homer = std::make_shared<GLTriangleMesh>(homerPoints);
-
-  // tranform him to fit
-  glm::mat4 homerBase = glm::scale(glm::mat4(1.0f), glm::vec3(1.8f));
-  homerBase = glm::translate(homerBase, glm::vec3(-0.4992f, -0.1562f, -0.4923f));
-
-  // red sphere sitting on the floor in the middle
-  float sphereRadius = 0.7f;
-  glm::vec3 sphereCenter(0.0f, floorHeight + sphereRadius, -4.0f);
-  auto redSphere = std::make_shared<GLSphere>(sphereCenter, sphereRadius, 4);
-
-  // small horse standing on top of the sphere
-  std::vector<glm::vec3> horsePoints = loadOBJ("../../OpenGL/Models/horse.obj");
-  auto horse = std::make_shared<GLTriangleMesh>(horsePoints);
-
-  // setting up the horse
-  glm::vec3 sphereTop = sphereCenter + glm::vec3(0.0f, sphereRadius - 0.03f, 0.0f);
-  glm::mat4 horseTransform = glm::translate(glm::mat4(1.0f), sphereTop);
-  horseTransform = glm::rotate(horseTransform, glm::radians(90.0f), glm::vec3(0, 1, 0));
-  horseTransform = glm::rotate(horseTransform, glm::radians(-90.0f), glm::vec3(1, 0, 0));
-  horseTransform = glm::scale(horseTransform, glm::vec3(3.0f));
-  horseTransform = glm::translate(horseTransform, glm::vec3(0.0f, 0.0f, 0.0764f));
-  glm::mat4 M_normalHorse = normalMatrixFor(horseTransform);
-
-  // the circle the homers walk around
-  glm::vec3 orbitCenter(0.0f, floorHeight, -4.0f);
-  float orbitRadius = 1.8f;
-  float orbitSpeed = 0.5f;
 
   // Blinn-Phong program
   sivelab::GLSLObject shader;
@@ -228,13 +167,7 @@ int main(void)
     glm::mat4 M_view = glm::lookAt(m_pos, m_pos - m_W, m_V);
     glm::vec4 cameraPos(m_pos.x, m_pos.y, m_pos.z, 1);
 
-    // moves the homers around the circle
-    float orbitAngle = -(float)glfwGetTime() * orbitSpeed;
-    float quarterTurn = glm::radians(90.0f);
-    glm::mat4 homerLambert = orbitTransform(orbitCenter, orbitRadius, orbitAngle) * homerBase;
-    glm::mat4 homerBlinn = orbitTransform(orbitCenter, orbitRadius, orbitAngle + quarterTurn) * homerBase;
-    glm::mat4 homerNormal = orbitTransform(orbitCenter, orbitRadius, orbitAngle + 2.0f * quarterTurn) * homerBase;
-    glm::mat4 homerShiny = orbitTransform(orbitCenter, orbitRadius, orbitAngle + 3.0f * quarterTurn) * homerBase;
+    // per-frame animation goes here
 
     // Blinn-Phong
     shader.activate();
@@ -248,28 +181,6 @@ int main(void)
     glUniform4f(cameraPosID, cameraPos.x, cameraPos.y, cameraPos.z, cameraPos.w);
 
     // draw blinn-phong shapes here
-
-    // red satin sphere
-    glUniform3fv(diffuseComponentID, 1, glm::value_ptr(sphereRed));
-    glUniform3fv(specularComponentID, 1, glm::value_ptr(satinSpecular));
-    glUniform1f(shininessID, satinShininess);
-    redSphere->draw();
-
-    // blinn-phong homer
-    glUniformMatrix4fv(modelMatrixID, 1, GL_FALSE, glm::value_ptr(homerBlinn));
-    glUniformMatrix4fv(normalMatrixID, 1, GL_FALSE, glm::value_ptr(normalMatrixFor(homerBlinn)));
-    glUniform3fv(diffuseComponentID, 1, glm::value_ptr(homerYellow));
-    glUniform3fv(specularComponentID, 1, glm::value_ptr(homerSpecular));
-    glUniform1f(shininessID, homerShininess);
-    homer->draw();
-
-    // super shiny homer
-    glUniformMatrix4fv(modelMatrixID, 1, GL_FALSE, glm::value_ptr(homerShiny));
-    glUniformMatrix4fv(normalMatrixID, 1, GL_FALSE, glm::value_ptr(normalMatrixFor(homerShiny)));
-    glUniform3fv(diffuseComponentID, 1, glm::value_ptr(homerYellow));
-    glUniform3fv(specularComponentID, 1, glm::value_ptr(shinySpecular));
-    glUniform1f(shininessID, shinyShininess);
-    homer->draw();
 
     shader.deactivate();
 
@@ -285,22 +196,6 @@ int main(void)
 
     // draw lambertian shapes here
 
-    // floor
-    glUniform3fv(lamDiffuseComponentID, 1, glm::value_ptr(floorGray));
-    floor->draw();
-
-    // brown horse
-    glUniformMatrix4fv(lamModelMatrixID, 1, GL_FALSE, glm::value_ptr(horseTransform));
-    glUniformMatrix4fv(lamNormalMatrixID, 1, GL_FALSE, glm::value_ptr(M_normalHorse));
-    glUniform3fv(lamDiffuseComponentID, 1, glm::value_ptr(horseBrown));
-    horse->draw();
-
-    // lambertian homer
-    glUniformMatrix4fv(lamModelMatrixID, 1, GL_FALSE, glm::value_ptr(homerLambert));
-    glUniformMatrix4fv(lamNormalMatrixID, 1, GL_FALSE, glm::value_ptr(normalMatrixFor(homerLambert)));
-    glUniform3fv(lamDiffuseComponentID, 1, glm::value_ptr(homerYellow));
-    homer->draw();
-
     lambertianShader.deactivate();
 
     // Normal
@@ -312,11 +207,6 @@ int main(void)
     glUniformMatrix4fv(normNormalMatrixID, 1, GL_FALSE, glm::value_ptr(M_normal));
 
     // draw normal shapes here
-
-    // normal homer
-    glUniformMatrix4fv(normModelMatrixID, 1, GL_FALSE, glm::value_ptr(homerNormal));
-    glUniformMatrix4fv(normNormalMatrixID, 1, GL_FALSE, glm::value_ptr(normalMatrixFor(homerNormal)));
-    homer->draw();
 
     normalShader.deactivate();
 
@@ -378,10 +268,6 @@ int main(void)
   }
 
   // free your shapes here before opengl shuts down
-  floor.reset();
-  homer.reset();
-  redSphere.reset();
-  horse.reset();
 
   glfwTerminate();
   return 0;

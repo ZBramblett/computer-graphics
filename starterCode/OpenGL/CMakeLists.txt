@@ -1,7 +1,6 @@
 include_directories(${CMAKE_SOURCE_DIR}/src)
 
-add_executable (rasterizer
-  main.cpp 
+set(RASTERIZER_SOURCES
   GLSL.cpp GLSL.h
   GLShape.cpp GLShape.h
   GLTriangle.cpp GLTriangle.h
@@ -10,24 +9,30 @@ add_executable (rasterizer
   OBJLoader.cpp OBJLoader.h
 )
 
-target_link_libraries (rasterizer PRIVATE GLEW::GLEW)
-target_link_libraries (rasterizer PRIVATE cs4212-util)
-target_link_libraries (rasterizer PRIVATE glfw)
-target_link_libraries (rasterizer PRIVATE renderlib)
+# rasterizer = clean main.cpp, testRasterizer = old scene in testMain.cpp
+add_executable (rasterizer main.cpp ${RASTERIZER_SOURCES})
+add_executable (testRasterizer testMain.cpp ${RASTERIZER_SOURCES})
 
-if(APPLE)
-    target_link_libraries(rasterizer PRIVATE
+foreach(TARGET_NAME rasterizer testRasterizer)
+  target_link_libraries (${TARGET_NAME} PRIVATE GLEW::GLEW)
+  target_link_libraries (${TARGET_NAME} PRIVATE cs4212-util)
+  target_link_libraries (${TARGET_NAME} PRIVATE glfw)
+  target_link_libraries (${TARGET_NAME} PRIVATE renderlib)
+
+  if(APPLE)
+    target_link_libraries(${TARGET_NAME} PRIVATE
         "-framework OpenGL"
         "-framework Cocoa"
         "-framework IOKit"
         "-framework CoreVideo"
     )
-else()
-    target_link_libraries(rasterizer PRIVATE OpenGL::GL)
-endif()
+  else()
+    target_link_libraries(${TARGET_NAME} PRIVATE OpenGL::GL)
+  endif()
 
-target_link_libraries (rasterizer PRIVATE PNG::PNG)
-target_link_libraries (rasterizer PRIVATE ZLIB::ZLIB)
+  target_link_libraries (${TARGET_NAME} PRIVATE PNG::PNG)
+  target_link_libraries (${TARGET_NAME} PRIVATE ZLIB::ZLIB)
+endforeach()
 
 # Copy every shader into the build folder; re-copies when a source .glsl changes
 file(GLOB SHADER_FILES ${CMAKE_CURRENT_SOURCE_DIR}/*.glsl)
