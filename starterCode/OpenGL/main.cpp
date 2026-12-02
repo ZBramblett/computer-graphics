@@ -2,6 +2,7 @@
 #include <iostream>
 #include <vector>
 #include <memory>
+#include "imageHelper.h"
 
 #include <GL/glew.h>
 #include <GLFW/glfw3.h>
@@ -27,6 +28,7 @@ glm::mat4 normalMatrixFor(const glm::mat4 &model)
 {
   return glm::mat4(glm::mat3(glm::inverse(glm::transpose(model))));
 }
+
 
 int main(void)
 {
@@ -78,7 +80,7 @@ int main(void)
 
   // setup Camera
   vec3 viewDir(0, -0.3, -1.0);
-  vec3 origin(0, 2.0, 1.0);
+  vec3 origin(0, 2.0, 4.0);
   double imagePlaneWidth = 1.0;
   double focalLength = 1.0;
 
@@ -102,8 +104,12 @@ int main(void)
   glm::mat4 M_normal = glm::inverse(glm::transpose(modelTransform));
 
   // materials go here
+  glm::vec3 cyan(0.0f, 1.0f, 1.0f);
 
   // build scene here
+  glm::vec3 sphereCenter(0.0f, 0.0f, 0.0f);
+  float sphereRadius = 1.0f;
+  auto sphere = std::make_shared<GLSphere>(sphereCenter, sphereRadius, 5);
 
   // Blinn-Phong program
   sivelab::GLSLObject shader;
@@ -149,6 +155,36 @@ int main(void)
   normViewMatrixID = normalShader.createUniform("viewMatrix");
   normModelMatrixID = normalShader.createUniform("modelMatrix");
   normNormalMatrixID = normalShader.createUniform("normalMatrix");
+
+
+  // Texture
+  sivelab::GLSLObject texShader;
+  texShader.addShader("vertexShader_PrepForPerFragment.glsl", sivelab::GLSLObject::VERTEX_SHADER);
+  texShader.addShader("fragmentShader_Textured.glsl", sivelab::GLSLObject::FRAGMENT_SHADER);
+  texShader.createProgram();
+
+  GLuint texProjMatrixID, texViewMatrixID, texModelMatrixID, texNormalMatrixID, texLightPosWorldID, texLightIntensityID, texSamplerID;
+  texProjMatrixID = texShader.createUniform("projMatrix");
+  texViewMatrixID = texShader.createUniform("viewMatrix");
+  texModelMatrixID = texShader.createUniform("modelMatrix");
+  texNormalMatrixID = texShader.createUniform("normalMatrix");
+  texLightPosWorldID = texShader.createUniform("lightPosWorld");
+  texLightIntensityID = texShader.createUniform("lightIntensity");
+  texSamplerID = texShader.createUniform("tex");
+
+  ImageHelper img;
+  img.loadImage("textureMap.png");
+
+
+  GLuint texID;
+  glGenTextures(1, &texID);
+  glBindTexture(GL_TEXTURE_2D, texID);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+  glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, img.pngWidth, img.pngHeight, 0, GL_RGB, GL_FLOAT, img.texData.data());
+  glBindTexture(GL_TEXTURE_2D, 0);
 
   double timeDiff = 0.0,
          startFrameTime = 0.0, endFrameTime = 0.0;
@@ -210,6 +246,27 @@ int main(void)
 
     normalShader.deactivate();
 
+    // Texture
+    texShader.activate();
+
+    glUniformMatrix4fv(texViewMatrixID, 1, GL_FALSE, glm::value_ptr(M_view));
+    glUniformMatrix4fv(texProjMatrixID, 1, GL_FALSE, glm::value_ptr(perspMat));
+    glUniformMatrix4fv(texModelMatrixID, 1, GL_FALSE, glm::value_ptr(modelTransform));
+    glUniformMatrix4fv(texNormalMatrixID, 1, GL_FALSE, glm::value_ptr(M_normal));
+    glUniform4fv(texLightPosWorldID, 2, glm::value_ptr(lightPositions[0]));
+    glUniform3fv(texLightIntensityID, 2, glm::value_ptr(lightIntensities[0]));
+
+    // put the texture in slot 0 and point the sampler at slot 0
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, texID);
+    glUniform1i(texSamplerID, 0);
+
+    // draw texture here
+    sphere->draw();
+
+    glBindTexture(GL_TEXTURE_2D, 0);
+    texShader.deactivate();
+
     // Swap the front and back buffers
     glfwSwapBuffers(window);
 
@@ -266,7 +323,6 @@ int main(void)
       std::cout << "fps: " << 1.0 / timeDiff << std::endl;
     }
   }
-
   // free your shapes here before opengl shuts down
 
   glfwTerminate();

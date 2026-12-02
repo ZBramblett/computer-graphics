@@ -6,9 +6,9 @@ GLTriangle::GLTriangle(const glm::vec3 &A, const glm::vec3 &B, const glm::vec3 &
 
   // clang-format off
   std::vector<float> vertices{
-    A.x, A.y, A.z, triNormal.x, triNormal.y, triNormal.z,
-    B.x, B.y, B.z, triNormal.x, triNormal.y, triNormal.z,
-    C.x, C.y, C.z, triNormal.x, triNormal.y, triNormal.z,
+    A.x, A.y, A.z, triNormal.x, triNormal.y, triNormal.z, 0.0f, 0.0f,
+    B.x, B.y, B.z, triNormal.x, triNormal.y, triNormal.z, 0.0f, 0.0f,
+    C.x, C.y, C.z, triNormal.x, triNormal.y, triNormal.z, 0.0f, 0.0f
   };
   // clang-format on
 

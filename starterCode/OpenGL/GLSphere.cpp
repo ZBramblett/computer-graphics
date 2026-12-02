@@ -1,4 +1,5 @@
 #include "GLSphere.h"
+#include "glm/gtc/constants.hpp"
 
 #include <cmath>
 
@@ -55,10 +56,12 @@ GLSphere::GLSphere(const glm::vec3 &center, float radius, int subdivisions)
 
   // moves to the real center and size, normal is the unit point
   std::vector<float> vertices;
-  vertices.reserve(triangles.size() * 6);
+  vertices.reserve(triangles.size() * 8);
   for (const glm::vec3 &p : triangles) {
     glm::vec3 pos = center + radius * p;
-    vertices.insert(vertices.end(), { pos.x, pos.y, pos.z, p.x, p.y, p.z });
+    float u = (atan2(-p.z, p.x) / (2.0f * glm::pi<float>())) + 0.5f;// equation to get the u
+    float v = (asin(p.y) / glm::pi<float>()) + .5f;
+    vertices.insert(vertices.end(), { pos.x, pos.y, pos.z, p.x, p.y, p.z, u, v });
   }
 
   uploadVertices(vertices);

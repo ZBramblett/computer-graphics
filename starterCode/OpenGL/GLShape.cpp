@@ -8,7 +8,7 @@ GLShape::~GLShape()
 
 void GLShape::uploadVertices(const std::vector<float> &vertices)
 {
-  m_vertexCount = vertices.size() / 6;
+  m_vertexCount = vertices.size() / 8;
   int numBytes = vertices.size() * sizeof(float);
 
   // create one Vertex Buffer Object (VBO) to hold positions and normals together
@@ -22,13 +22,16 @@ void GLShape::uploadVertices(const std::vector<float> &vertices)
   glGenVertexArrays(1, &m_VAO);
   glBindVertexArray(m_VAO);
 
-  GLsizei stride = 6 * sizeof(GLfloat);
+  GLsizei stride = 8 * sizeof(GLfloat);
 
   glEnableVertexAttribArray(0);
   glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, stride, (void *)0);
 
   glEnableVertexAttribArray(1);
   glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, stride, (void *)(3 * sizeof(GLfloat)));
+
+  glEnableVertexAttribArray(2);
+  glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, stride, (void *)(6 * sizeof(GLfloat)));
 
   glBindVertexArray(0);
   glBindBuffer(GL_ARRAY_BUFFER, 0);

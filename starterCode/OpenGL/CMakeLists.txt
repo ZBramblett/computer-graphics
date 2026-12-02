@@ -10,7 +10,8 @@ set(RASTERIZER_SOURCES
 )
 
 # rasterizer = clean main.cpp, testRasterizer = old scene in testMain.cpp
-add_executable (rasterizer main.cpp ${RASTERIZER_SOURCES})
+add_executable (rasterizer main.cpp ${RASTERIZER_SOURCES}
+  imageHelper.h)
 add_executable (testRasterizer testMain.cpp ${RASTERIZER_SOURCES})
 
 foreach(TARGET_NAME rasterizer testRasterizer)
