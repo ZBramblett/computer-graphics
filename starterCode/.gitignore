@@ -44,3 +44,7 @@ cmake-build-debug/
 .DS_Store
 # Personal notes
 OpenGL/notes/
+
+# In-source CMake artifacts
+CMakeCache.txt
+CMakeFiles/
