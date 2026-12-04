@@ -6,6 +6,7 @@ set(RASTERIZER_SOURCES
   GLTriangle.cpp GLTriangle.h
   GLSphere.cpp GLSphere.h
   GLTriangleMesh.cpp GLTriangleMesh.h
+  GLAtlas.cpp GLAtlas.h
   OBJLoader.cpp OBJLoader.h
 )
 
