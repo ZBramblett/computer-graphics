@@ -17,6 +17,7 @@
 #include "GLSphere.h"
 #include "GLTriangleMesh.h"
 #include "OBJLoader.h"
+#include "GLAtlas.h"
 
 #include "PerspectiveCamera.h"
 
@@ -97,7 +98,7 @@ int main(void)
   glm::mat4 perspMat = glm::frustum<float>(pCam->getLeft(), pCam->getRight(), pCam->getBottom(), pCam->getTop(), pCam->getFocalLength(), farPlane);
 
   // the two lights
-  glm::vec4 lightPositions[2] = { glm::vec4(4.0f, 4.0f, 0.0f, 1.0f), glm::vec4(-4.0f, 2.0f, -1.0f, 1.0f) };
+  glm::vec4 lightPositions[2] = { glm::vec4(3.0f, 4.0f, 6.0f, 1.0f), glm::vec4(-4.0f, 2.0f, -1.0f, 1.0f) };
   glm::vec3 lightIntensities[2] = { glm::vec3(0.8f, 0.68f, 0.56f), glm::vec3(0.14f, 0.21f, 0.35f) };
 
   glm::mat4 modelTransform = glm::mat4(1.0);
@@ -112,6 +113,12 @@ int main(void)
   glm::vec3 sphereCenter(0.0f, 0.0f, 0.0f);
   float sphereRadius = 1.0f;
   auto sphere = std::make_shared<GLSphere>(sphereCenter, sphereRadius, 5);
+  auto atlas = std::make_shared<GLAtlas>();
+
+
+  glm::mat4 atlasModel = glm::rotate(glm::mat4(1.0f), glm::radians(-35.0f), glm::vec3(0, 1, 0));
+  glm::mat4 atlasNormal = normalMatrixFor(atlasModel);
+
 
   // Blinn-Phong program
   sivelab::GLSLObject shader;
@@ -179,6 +186,8 @@ int main(void)
 
   ImageHelper img;
   img.loadImage("textureMap.png");
+  ImageHelper imgAtlas;
+  imgAtlas.loadImage("textureAtlas.png");
 
 
   GLuint texID;
@@ -190,6 +199,17 @@ int main(void)
   glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
   glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, img.pngWidth, img.pngHeight, 0, GL_RGB, GL_FLOAT, img.texData.data());
   glBindTexture(GL_TEXTURE_2D, 0);
+
+  GLuint atlasTexID;
+  glGenTextures(1, &atlasTexID);
+  glBindTexture(GL_TEXTURE_2D, atlasTexID);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+  glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, imgAtlas.pngWidth, imgAtlas.pngHeight, 0, GL_RGB, GL_FLOAT, imgAtlas.texData.data());
+  glBindTexture(GL_TEXTURE_2D, 0);
+
 
   double timeDiff = 0.0,
          startFrameTime = 0.0, endFrameTime = 0.0;
@@ -264,15 +284,17 @@ int main(void)
     glUniform3fv(texSpecularComponentID, 1, glm::value_ptr(texSpecular));
     glUniform1f(texShininessID, texShininess);
 
+    // box uses its own rotated model + normal matrix
+    glUniformMatrix4fv(texModelMatrixID, 1, GL_FALSE, glm::value_ptr(atlasModel));
+    glUniformMatrix4fv(texNormalMatrixID, 1, GL_FALSE, glm::value_ptr(atlasNormal));
+
     // put the texture in slot 0 and point the sampler at slot 0
     glActiveTexture(GL_TEXTURE0);
-    glBindTexture(GL_TEXTURE_2D, texID);
+    glBindTexture(GL_TEXTURE_2D, atlasTexID);
     glUniform1i(texSamplerID, 0);
 
-    // draw texture here
-    sphere->draw();
+    atlas->draw();
 
-    glBindTexture(GL_TEXTURE_2D, 0);
     texShader.deactivate();
 
     // Swap the front and back buffers
