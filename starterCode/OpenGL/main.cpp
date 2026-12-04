@@ -105,6 +105,8 @@ int main(void)
 
   // materials go here
   glm::vec3 cyan(0.0f, 1.0f, 1.0f);
+  glm::vec3 texSpecular(0.5f, 0.5f, 0.5f);
+  float texShininess = 32.0f;
 
   // build scene here
   glm::vec3 sphereCenter(0.0f, 0.0f, 0.0f);
@@ -163,7 +165,7 @@ int main(void)
   texShader.addShader("fragmentShader_Textured.glsl", sivelab::GLSLObject::FRAGMENT_SHADER);
   texShader.createProgram();
 
-  GLuint texProjMatrixID, texViewMatrixID, texModelMatrixID, texNormalMatrixID, texLightPosWorldID, texLightIntensityID, texSamplerID;
+  GLuint texProjMatrixID, texViewMatrixID, texModelMatrixID, texNormalMatrixID, texLightPosWorldID, texLightIntensityID, texSamplerID, texCameraPosID, texSpecularComponentID, texShininessID;
   texProjMatrixID = texShader.createUniform("projMatrix");
   texViewMatrixID = texShader.createUniform("viewMatrix");
   texModelMatrixID = texShader.createUniform("modelMatrix");
@@ -171,6 +173,9 @@ int main(void)
   texLightPosWorldID = texShader.createUniform("lightPosWorld");
   texLightIntensityID = texShader.createUniform("lightIntensity");
   texSamplerID = texShader.createUniform("tex");
+  texCameraPosID = texShader.createUniform("cameraPos");
+  texSpecularComponentID = texShader.createUniform("specularComponent");
+  texShininessID = texShader.createUniform("shininess");
 
   ImageHelper img;
   img.loadImage("textureMap.png");
@@ -255,6 +260,9 @@ int main(void)
     glUniformMatrix4fv(texNormalMatrixID, 1, GL_FALSE, glm::value_ptr(M_normal));
     glUniform4fv(texLightPosWorldID, 2, glm::value_ptr(lightPositions[0]));
     glUniform3fv(texLightIntensityID, 2, glm::value_ptr(lightIntensities[0]));
+    glUniform4f(texCameraPosID, cameraPos.x, cameraPos.y, cameraPos.z, cameraPos.w);
+    glUniform3fv(texSpecularComponentID, 1, glm::value_ptr(texSpecular));
+    glUniform1f(texShininessID, texShininess);
 
     // put the texture in slot 0 and point the sampler at slot 0
     glActiveTexture(GL_TEXTURE0);
