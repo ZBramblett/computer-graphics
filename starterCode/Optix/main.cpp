@@ -1,14 +1,15 @@
 #include <cuda_runtime.h>
+#include "Exception.h"
+
 #include <iostream>
 
 
 
 int main(){
-    if (cudaFree(0)){
-        std::cout << "Failed!" << std::endl;
-    } else {
-        std::cout << "Success!" << std::endl;
-    }
+
+    CUDA_CHECK();
+    std::cout << "Success!" << std::endl;
+
     return 0;
 }
 
