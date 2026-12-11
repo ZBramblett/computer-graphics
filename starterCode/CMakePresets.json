@@ -5,7 +5,8 @@
       "name": "default",
       "binaryDir": "${sourceDir}/buildVCPkg",
       "cacheVariables": {
-        "CMAKE_TOOLCHAIN_FILE": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake"
+        "CMAKE_TOOLCHAIN_FILE": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
+        "CMAKE_CUDA_COMPILER": "/usr/local/cuda/bin/nvcc"
       }
     },
     {
@@ -23,7 +24,8 @@
       "binaryDir": "${sourceDir}/buildRelease",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
-        "CMAKE_TOOLCHAIN_FILE": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake"
+        "CMAKE_TOOLCHAIN_FILE": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
+        "CMAKE_CUDA_COMPILER": "/usr/local/cuda/bin/nvcc"
       }
     },
     {

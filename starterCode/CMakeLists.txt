@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.22)
 
 project(cs4212StarterCode
   VERSION 1.0
-  LANGUAGES CXX)
+  LANGUAGES CXX CUDA)
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_SOURCE_DIR}/cmake/Modules")
 
@@ -119,3 +119,5 @@ enable_testing()
 add_subdirectory(utests)
 
 add_subdirectory(raytracer)
+
+add_subdirectory(Optix)
