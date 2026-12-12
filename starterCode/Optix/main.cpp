@@ -12,6 +12,7 @@
 
 
 int main(){
+  //Code for connecting the program to the GPU and Optix Drivers
   OptixDeviceContext context = nullptr;
 
   cudaFree(0);
@@ -19,7 +20,7 @@ int main(){
   CUcontext cuCtx = 0;
   OPTIX_CHECK(optixDeviceContextCreate(cuCtx, 0, &context));
 
-
+  // Reading in our .optixir file
   std::ifstream file(OPTIXIR_PATH, std::ios::binary);
   if (!file){
     std::cerr << "Couldn't open" << OPTIXIR_PATH << std::endl;
@@ -28,13 +29,13 @@ int main(){
   std::string optixir((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
   std::cout << "Loaded " << optixir.size() << " bytes" << std::endl;
 
-  // Module compile options
+  // Module compile options (Settings for finishing compiling things like optimization and debugging)
   OptixModuleCompileOptions moduleCompileOptions = {};
   moduleCompileOptions.maxRegisterCount = OPTIX_COMPILE_DEFAULT_MAX_REGISTER_COUNT;
   moduleCompileOptions.optLevel         = OPTIX_COMPILE_OPTIMIZATION_DEFAULT;
   moduleCompileOptions.debugLevel       = OPTIX_COMPILE_DEBUG_LEVEL_MINIMAL;
 
-  // Pipeline compile options
+  // Pipeline compile options (Settings that affect the whole raytracer)
   OptixPipelineCompileOptions pipelineCompileOptions = {};
   pipelineCompileOptions.usesMotionBlur                    = false;
   pipelineCompileOptions.traversableGraphFlags             = OPTIX_TRAVERSABLE_GRAPH_FLAG_ALLOW_SINGLE_LEVEL_INSTANCING;
@@ -44,7 +45,8 @@ int main(){
   pipelineCompileOptions. pipelineLaunchParamsVariableName = "params";
   pipelineCompileOptions.usesPrimitiveTypeFlags            = OPTIX_PRIMITIVE_TYPE_FLAGS_TRIANGLE | OPTIX_PRIMITIVE_TYPE_FLAGS_SPHERE;
 
-  OptixModule module = nullptr; //optix module is some struct we need to fill out with all our stuff made so far
+  // This is what is is going to actually compile the code into machine code for the graphics card
+  OptixModule module = nullptr; //optix module is some struct we need to hand our compile options to
   OPTIX_CHECK_LOG(optixModuleCreate(
     context,
     &moduleCompileOptions,
@@ -56,6 +58,28 @@ int main(){
   ));
   std::cout << "Module created" << std::endl;
 
+  // Program group options
+  OptixProgramGroupOptions programGroupOptions = {};
+
+  // Raygen program group (Basically just says our raygen function is __raygen__rg)
+  OptixProgramGroupDesc raygenDesc = {};
+  raygenDesc.kind                     = OPTIX_PROGRAM_GROUP_KIND_RAYGEN;
+  raygenDesc.raygen.module            = module;
+  raygenDesc.raygen.entryFunctionName = "__raygen__rg";
+
+  OptixProgramGroup raygenGroup = nullptr;
+  OPTIX_CHECK_LOG(optixProgramGroupCreate(
+    context,
+    &raygenDesc,
+    1,
+    &programGroupOptions,
+    LOG, &LOG_SIZE,
+    &raygenGroup
+  ));
+  std::cout << "Raygen group created" << std::endl;
+
+  //cleanup 
+  OPTIX_CHECK(optixProgramGroupDestroy(raygenGroup));
   OPTIX_CHECK(optixModuleDestroy(module));
   OPTIX_CHECK(optixDeviceContextDestroy(context));
   
