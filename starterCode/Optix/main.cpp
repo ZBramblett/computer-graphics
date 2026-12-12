@@ -150,6 +150,30 @@ int main(){
   ));
   std::cout << "Hit groups created" << std::endl;
 
+  //Pipeline link options
+  OptixPipelineLinkOptions pipelineLinkOptions = {};
+  pipelineLinkOptions.maxTraceDepth            = 2;
+  pipelineLinkOptions.maxTraversableGraphDepth = 2;
+
+  // All the program groups in one list
+  OptixProgramGroup programGroups[] = {
+    raygenGroup,
+    missGroups[0], missGroups[1],
+    hitGroups[0], hitGroups[1], hitGroups[2], hitGroups[3]
+  };
+
+  OptixPipeline pipeline = nullptr;
+  OPTIX_CHECK_LOG(optixPipelineCreate(
+    context,
+    &pipelineCompileOptions,
+    &pipelineLinkOptions,
+    programGroups,
+    sizeof(programGroups) / sizeof(programGroups[0]),
+    LOG, &LOG_SIZE,
+    &pipeline
+  ));
+  std::cout << "Pipeline created" << std::endl;
+
   //cleanup 
   for (int i = 0; i < 4; i++){
     OPTIX_CHECK(optixProgramGroupDestroy(hitGroups[i]));
