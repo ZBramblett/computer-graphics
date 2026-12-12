@@ -11,6 +11,7 @@ set_property(TARGET optixPrograms PROPERTY CUDA_OPTIX_COMPILATION ON)
 set_property(TARGET optixPrograms PROPERTY CUDA_ARCHITECTURES 86)
 
 add_executable(OptixRayTracer main.cpp)
+target_compile_definitions(OptixRayTracer PRIVATE OPTIXIR_PATH="$<TARGET_OBJECTS:optixPrograms>")
 target_link_libraries(OptixRayTracer PRIVATE CUDA::cudart)
 
 add_dependencies(OptixRayTracer optixPrograms)
