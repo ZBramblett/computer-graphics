@@ -20,6 +20,19 @@ struct RendererState
 {
   OptixDeviceContext context = nullptr;
 
+  // Triangle GAS (acceleration structure) handle + the GPU memory it lives in
+  OptixTraversableHandle triangleGasHandle = 0;
+  CUdeviceptr d_triangleGasOutputBuffer    = 0;
+
+  // Sphere GAS
+  OptixTraversableHandle sphereGasHandle = 0;
+  CUdeviceptr d_sphereGasOutputBuffer    = 0;
+
+  // IAS: one instance per GAS. Its handle is what raygen traces against
+  OptixTraversableHandle iasHandle = 0;
+  CUdeviceptr d_instances          = 0;
+  CUdeviceptr d_iasOutputBuffer    = 0;
+
   OptixModule module       = nullptr;
   OptixModule sphereModule = nullptr;
   OptixPipelineCompileOptions pipelineCompileOptions = {};
@@ -38,6 +51,10 @@ struct RendererState
 
 // Setup stages, called in this order (same order as optixPathTracer's main)
 void createContext(RendererState &state);
+void buildAccel(RendererState &state);  // calls the three below
+void buildTriangleGas(RendererState &state);
+void buildSphereGas(RendererState &state);
+void buildIas(RendererState &state);
 void createModule(RendererState &state);
 void createProgramGroups(RendererState &state);
 void createPipeline(RendererState &state);

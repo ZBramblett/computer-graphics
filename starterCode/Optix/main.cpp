@@ -23,6 +23,7 @@ int main(){
 
     // Setup stages (same order as optixPathTracer's main)
     createContext( state );
+    buildAccel( state );
     createModule( state );
     createProgramGroups( state );
     createPipeline( state );
@@ -37,6 +38,7 @@ int main(){
         state.params.image        = output_buffer.map();
         state.params.image_width  = width;
         state.params.image_height = height;
+        state.params.handle       = state.iasHandle;
 
         CUDA_CHECK( cudaMalloc( reinterpret_cast<void**>( &state.d_params ), sizeof( Params ) ) );
         CUDA_CHECK( cudaMemcpy(

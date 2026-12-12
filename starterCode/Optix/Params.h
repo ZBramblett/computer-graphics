@@ -18,7 +18,8 @@ struct Params
   //Don't have a camera yet, add back later
 //   float3 cam_eye;
 //   float3 cam_u, cam_v, cam_w;
-//   OptixTraversableHandle handle;
+
+  OptixTraversableHandle handle;  // the IAS
 };
 
 
