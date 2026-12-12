@@ -1,7 +1,7 @@
 #include "optix.h"
 #include "Params.h"
 #include <cuda_runtime.h>
-#include "Exception.h"
+#include <sutil/Exception.h>
 #include "optix_stubs.h"
 #include <optix_function_table_definition.h>
 
