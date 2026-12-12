@@ -98,8 +98,62 @@ int main(){
     missGroups
   ));
   std::cout << "Miss groups created" << std::endl;
- 
+
+  // Built-in sphere intersection module
+  OptixBuiltinISOptions sphereISOptions = {};
+  sphereISOptions.builtinISModuleType = OPTIX_PRIMITIVE_TYPE_SPHERE;
+  sphereISOptions.usesMotionBlur      = false;
+
+  OptixModule sphereModule = nullptr;
+  OPTIX_CHECK(optixBuiltinISModuleGet(
+    context,
+    &moduleCompileOptions,
+    &pipelineCompileOptions,
+    &sphereISOptions,
+    &sphereModule
+  ));
+  std::cout << "Successfully fetched the Sphere IS module" << std::endl;
+
+  // Hit groups
+  OptixProgramGroupDesc hitDescs[4] = {};
+
+  // Triangle radiance
+  hitDescs[0].kind                         = OPTIX_PROGRAM_GROUP_KIND_HITGROUP;
+  hitDescs[0].hitgroup.moduleCH            = module;
+  hitDescs[0].hitgroup.entryFunctionNameCH = "__closesthit__triangle";
+
+  // Triangle shadow
+  hitDescs[1].kind                         = OPTIX_PROGRAM_GROUP_KIND_HITGROUP;
+  hitDescs[1].hitgroup.moduleCH            = module;
+  hitDescs[1].hitgroup.entryFunctionNameCH = "__closesthit__shadow";
+
+  // Sphere radiance
+  hitDescs[2].kind                         = OPTIX_PROGRAM_GROUP_KIND_HITGROUP;
+  hitDescs[2].hitgroup.moduleCH            = module;
+  hitDescs[2].hitgroup.entryFunctionNameCH = "__closesthit__sphere";
+  hitDescs[2].hitgroup.moduleIS            = sphereModule;
+
+  // Sphere shadow
+  hitDescs[3].kind                         = OPTIX_PROGRAM_GROUP_KIND_HITGROUP;
+  hitDescs[3].hitgroup.moduleCH            = module;
+  hitDescs[3].hitgroup.entryFunctionNameCH = "__closesthit__shadow";
+  hitDescs[3].hitgroup.moduleIS            = sphereModule;
+
+  OptixProgramGroup hitGroups[4] = {};
+  OPTIX_CHECK_LOG(optixProgramGroupCreate(
+    context,
+    hitDescs,
+    4,
+    &programGroupOptions,
+    LOG, &LOG_SIZE,
+    hitGroups
+  ));
+  std::cout << "Hit groups created" << std::endl;
+
   //cleanup 
+  for (int i = 0; i < 4; i++){
+    OPTIX_CHECK(optixProgramGroupDestroy(hitGroups[i]));
+  }
   OPTIX_CHECK(optixProgramGroupDestroy(missGroups[0]));
   OPTIX_CHECK(optixProgramGroupDestroy(missGroups[1]));
   OPTIX_CHECK(optixProgramGroupDestroy(raygenGroup));
