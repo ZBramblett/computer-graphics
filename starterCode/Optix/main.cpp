@@ -78,7 +78,30 @@ int main(){
   ));
   std::cout << "Raygen group created" << std::endl;
 
+  // Miss program groups (define our two miss programs, radiance and shadow then fill the struct)
+  OptixProgramGroupDesc missDescs[2] = {};
+  missDescs[0].kind = OPTIX_PROGRAM_GROUP_KIND_MISS;
+  missDescs[0].miss.module = module;
+  missDescs[0].miss.entryFunctionName = "__miss__radiance";
+
+  missDescs[1].kind = OPTIX_PROGRAM_GROUP_KIND_MISS;
+  missDescs[1].miss.module = module;
+  missDescs[1].miss.entryFunctionName = "__miss__shadow";
+
+  OptixProgramGroup missGroups[2] = {};
+  OPTIX_CHECK_LOG(optixProgramGroupCreate(
+    context,
+    missDescs,
+    2,
+    &programGroupOptions,
+    LOG, &LOG_SIZE,
+    missGroups
+  ));
+  std::cout << "Miss groups created" << std::endl;
+ 
   //cleanup 
+  OPTIX_CHECK(optixProgramGroupDestroy(missGroups[0]));
+  OPTIX_CHECK(optixProgramGroupDestroy(missGroups[1]));
   OPTIX_CHECK(optixProgramGroupDestroy(raygenGroup));
   OPTIX_CHECK(optixModuleDestroy(module));
   OPTIX_CHECK(optixDeviceContextDestroy(context));
