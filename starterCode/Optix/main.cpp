@@ -1,14 +1,27 @@
 #include "optix.h"
+#include "Params.h"
 #include <cuda_runtime.h>
 #include "Exception.h"
 #include "optix_stubs.h"
 #include <optix_function_table_definition.h>
+
 
 #include <iostream>
 #include <fstream>
 #include <string>
 #include <iterator>
 
+//making the sbt record
+template<typename T>
+struct SbtRecord
+{
+  __align__(OPTIX_SBT_RECORD_ALIGNMENT) char header[OPTIX_SBT_RECORD_HEADER_SIZE];
+  T data;
+};
+
+typedef SbtRecord<RayGenData> RayGenSbtRecord;
+typedef SbtRecord<MissData> MissSbtRecord;
+typedef SbtRecord<HitGroupData> HitGroupSbtRecord;
 
 
 int main(){
@@ -42,8 +55,9 @@ int main(){
   pipelineCompileOptions.numPayloadValues                  = 3;
   pipelineCompileOptions.numAttributeValues                = 2;
   pipelineCompileOptions.exceptionFlags                    = OPTIX_EXCEPTION_FLAG_NONE;
-  pipelineCompileOptions. pipelineLaunchParamsVariableName = "params";
+  pipelineCompileOptions.pipelineLaunchParamsVariableName  = "params";
   pipelineCompileOptions.usesPrimitiveTypeFlags            = OPTIX_PRIMITIVE_TYPE_FLAGS_TRIANGLE | OPTIX_PRIMITIVE_TYPE_FLAGS_SPHERE;
+  pipelineCompileOptions.pipelineLaunchParamsSizeInBytes   = sizeof(Params);
 
   // This is what is is going to actually compile the code into machine code for the graphics card
   OptixModule module = nullptr; //optix module is some struct we need to hand our compile options to
@@ -174,7 +188,63 @@ int main(){
   ));
   std::cout << "Pipeline created" << std::endl;
 
-  //cleanup 
+
+  // Set up shader binding table
+  OptixShaderBindingTable sbt = {};
+  {
+    CUdeviceptr raygen_record;
+    const size_t raygen_record_size = sizeof(RayGenSbtRecord);
+    CUDA_CHECK(cudaMalloc(reinterpret_cast<void **>(&raygen_record), raygen_record_size));
+    RayGenSbtRecord rg_sbt;
+    OPTIX_CHECK(optixSbtRecordPackHeader(raygenGroup, &rg_sbt));
+    CUDA_CHECK(cudaMemcpy(
+      reinterpret_cast<void *>(raygen_record),
+      &rg_sbt,
+      raygen_record_size,
+      cudaMemcpyHostToDevice));
+
+    CUdeviceptr miss_record;
+    size_t miss_record_size = sizeof(MissSbtRecord)* 2;
+    CUDA_CHECK(cudaMalloc(reinterpret_cast<void **>(&miss_record), miss_record_size));
+    MissSbtRecord missSbtRecords[2] = {};
+    missSbtRecords[0].data = { 0.3f, 0.1f, 0.2f };
+    for (int i = 0; i < 2 ; i++){
+      OPTIX_CHECK(optixSbtRecordPackHeader(missGroups[i], &missSbtRecords[i]));
+    }
+    CUDA_CHECK(cudaMemcpy(
+      reinterpret_cast<void *>(miss_record),
+      missSbtRecords,
+      miss_record_size,
+      cudaMemcpyHostToDevice));
+
+    CUdeviceptr hitgroup_record;
+    size_t hitgroup_record_size = sizeof(HitGroupSbtRecord);
+    CUDA_CHECK(cudaMalloc(reinterpret_cast<void **>(&hitgroup_record), hitgroup_record_size * 4));
+    HitGroupSbtRecord hgSbtRecords[4] = {};
+    for (int i = 0; i < 4; i++){
+      OPTIX_CHECK(optixSbtRecordPackHeader(hitGroups[i], &hgSbtRecords[i]));
+    }
+    CUDA_CHECK(cudaMemcpy(
+      reinterpret_cast<void *>(hitgroup_record),
+      hgSbtRecords,
+      hitgroup_record_size * 4,
+      cudaMemcpyHostToDevice));
+
+    sbt.raygenRecord = raygen_record;
+    sbt.missRecordBase = miss_record;
+    sbt.missRecordStrideInBytes = sizeof(MissSbtRecord);
+    sbt.missRecordCount = 2;
+    sbt.hitgroupRecordBase = hitgroup_record;
+    sbt.hitgroupRecordStrideInBytes = sizeof(HitGroupSbtRecord);
+    sbt.hitgroupRecordCount = 4;
+  }
+
+  //cleanup
+  CUDA_CHECK(cudaFree(reinterpret_cast<void *>(sbt.raygenRecord)));
+  CUDA_CHECK(cudaFree(reinterpret_cast<void *>(sbt.missRecordBase)));
+  CUDA_CHECK(cudaFree(reinterpret_cast<void *>(sbt.hitgroupRecordBase)));
+
+  OPTIX_CHECK(optixPipelineDestroy(pipeline));
   for (int i = 0; i < 4; i++){
     OPTIX_CHECK(optixProgramGroupDestroy(hitGroups[i]));
   }
@@ -182,6 +252,7 @@ int main(){
   OPTIX_CHECK(optixProgramGroupDestroy(missGroups[1]));
   OPTIX_CHECK(optixProgramGroupDestroy(raygenGroup));
   OPTIX_CHECK(optixModuleDestroy(module));
+  OPTIX_CHECK(optixModuleDestroy(sphereModule));
   OPTIX_CHECK(optixDeviceContextDestroy(context));
   
   std::cout << "Success!" << std::endl;
