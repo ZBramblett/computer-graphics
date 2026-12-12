@@ -1,7 +1,9 @@
 #include "optix.h"
 #include "Params.h"
 #include <cuda_runtime.h>
+#include <sutil/CUDAOutputBuffer.h>
 #include <sutil/Exception.h>
+#include <sutil/sutil.h>
 #include "optix_stubs.h"
 #include <optix_function_table_definition.h>
 
@@ -25,6 +27,9 @@ typedef SbtRecord<HitGroupData> HitGroupSbtRecord;
 
 
 int main(){
+  int         width  = 1024;
+  int         height =  768;
+
   //Code for connecting the program to the GPU and Optix Drivers
   OptixDeviceContext context = nullptr;
 
@@ -237,6 +242,43 @@ int main(){
     sbt.hitgroupRecordBase = hitgroup_record;
     sbt.hitgroupRecordStrideInBytes = sizeof(HitGroupSbtRecord);
     sbt.hitgroupRecordCount = 4;
+  }
+
+  sutil::CUDAOutputBuffer<uchar4> output_buffer( sutil::CUDAOutputBufferType::CUDA_DEVICE, width, height );
+
+  // launch
+  {
+      CUstream stream;
+      CUDA_CHECK( cudaStreamCreate( &stream ) );
+
+      Params params;
+      params.image        = output_buffer.map();
+      params.image_width  = width;
+      params.image_height = height;
+
+      CUdeviceptr d_param;
+      CUDA_CHECK( cudaMalloc( reinterpret_cast<void**>( &d_param ), sizeof( Params ) ) );
+      CUDA_CHECK( cudaMemcpy(
+                  reinterpret_cast<void*>( d_param ),
+                  &params, sizeof( params ),
+                  cudaMemcpyHostToDevice
+                  ) );
+
+      OPTIX_CHECK( optixLaunch( pipeline, stream, d_param, sizeof( Params ), &sbt, width, height, /*depth=*/1 ) );
+      CUDA_SYNC_CHECK();
+
+      output_buffer.unmap();
+      CUDA_CHECK( cudaFree( reinterpret_cast<void*>( d_param ) ) );
+  }
+
+  // Display results
+  {
+      sutil::ImageBuffer buffer;
+      buffer.data         = output_buffer.getHostPointer();
+      buffer.width        = width;
+      buffer.height       = height;
+      buffer.pixel_format = sutil::BufferImageFormat::UNSIGNED_BYTE4;
+      sutil::displayBufferWindow( "OptixRayTracer", buffer );
   }
 
   //cleanup
