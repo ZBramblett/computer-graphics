@@ -8,22 +8,6 @@ enum RayType {
   RAY_TYPE_COUNT    = 2
 };
 
-struct Params
-{
-  uchar4 *image;
-  unsigned int image_width;
-  unsigned int image_height;
-
-  // Camera (copied from PerspectiveCamera)
-  float3 cam_eye;
-  float3 cam_u, cam_v, cam_w;
-  float  cam_left, cam_right, cam_bottom, cam_top;
-  float  cam_focalLength;
-
-  OptixTraversableHandle handle;  // the IAS
-};
-
-
 // Shared by host and device
 struct Material
 {
@@ -38,6 +22,26 @@ struct PointLight
   float3 position;
   float3 intensity;
 };
+struct Params
+{
+  uchar4 *image;
+  unsigned int image_width;
+  unsigned int image_height;
+
+  // Camera (copied from PerspectiveCamera)
+  float3 cam_eye;
+  float3 cam_u, cam_v, cam_w;
+  float  cam_left, cam_right, cam_bottom, cam_top;
+  float  cam_focalLength;
+
+  PointLight *lights;
+  unsigned int numLights;
+
+  OptixTraversableHandle handle;  // the IAS
+};
+
+
+
 
 
 struct RayGenData

@@ -157,6 +157,9 @@ int main(int argc, char* argv[]){
     state.params.image_width  = width;
     state.params.image_height = height;
     state.params.handle       = state.iasHandle;
+    state.params.numLights    = scene.lights.size();
+    CUDA_CHECK( cudaMalloc( reinterpret_cast<void**>( &state.params.lights ), sizeof( PointLight ) * scene.lights.size() ) );
+    CUDA_CHECK( cudaMemcpy( state.params.lights, scene.lights.data(), sizeof(PointLight ) * scene.lights.size(), cudaMemcpyHostToDevice ) );
 
     // setup Camera
     vec3 viewDir(scene.camera.viewDir.x, scene.camera.viewDir.y, scene.camera.viewDir.z);
@@ -232,7 +235,7 @@ int main(int argc, char* argv[]){
 
     sutil::cleanupUI( window );
     CUDA_CHECK( cudaFree( reinterpret_cast<void*>( state.d_params ) ) );
-
+    CUDA_CHECK( cudaFree( state.params.lights));
     cleanupState( state );
   }
   catch( std::exception& e )
