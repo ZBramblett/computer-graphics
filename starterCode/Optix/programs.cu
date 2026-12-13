@@ -32,6 +32,24 @@ static __forceinline__ __device__ float3 normalShade( float3 normal )
     return ( normal + make_float3( 1.0f ) ) * 0.5f;
 }
 
+// Lambertian shader boyyy
+static __forceinline__ __device__ float3 lambertian (float3 hitpoint, float3 normal)
+{
+    const HitGroupData* hitData = reinterpret_cast<HitGroupData*>(optixGetSbtDataPointer() );
+    const Material& mat = hitData->materials[ hitData->materialIndex[optixGetPrimitiveIndex() ]];
+
+    if( dot( normal, optixGetWorldRayDirection()) > 0.0f )
+        normal = -normal;
+    float3 result = make_float3( 0.0f );
+    for( unsigned int i = 0; i < params.numLights; i++){
+        const PointLight& light = params.lights[i];
+        float3 lightDir = normalize( light.position - hitpoint );
+        float diff = fmaxf( 0.0f, dot( lightDir, normal ) );
+        result += light.intensity * diff * mat.diffuse;
+    }
+    return result;
+}
+
 //Raygeneration
 extern "C" __global__ void __raygen__rg()
 {
