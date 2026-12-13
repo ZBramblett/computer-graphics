@@ -27,6 +27,8 @@ target_include_directories(OptixRayTracer PRIVATE
 target_link_libraries(OptixRayTracer PRIVATE
   ${OPTIX_BUILD}/lib/libsutil_7_sdk.so
   ${OPTIX_BUILD}/lib/libglad.so
+  ${OPTIX_BUILD}/lib/libglfw.so
+  glm::glm
 )
 
 add_dependencies(OptixRayTracer optixPrograms)

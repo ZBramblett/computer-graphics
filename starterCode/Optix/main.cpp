@@ -6,19 +6,118 @@
 
 #include <sutil/CUDAOutputBuffer.h>
 #include <sutil/Exception.h>
+#include <sutil/GLDisplay.h>
 #include <sutil/sutil.h>
+
+#include <GLFW/glfw3.h>
+
+#include <glm/glm.hpp>
+#include <glm/gtc/matrix_transform.hpp>
 
 #include "OptixRenderer.h"
 #include "OptixSceneLoader.h"
 #include "SceneParser_JSON.h"
 #include "PerspectiveCamera.h"
 
+#include <chrono>
+#include <cmath>
 #include <iostream>
 #include <memory>
 #include <string>
 
 
 float3 toFloat3(const vec3 &v) { return make_float3(v.x(), v.y(), v.z()); }
+float3 toFloat3(const glm::vec3 &v) { return make_float3(v.x, v.y, v.z); }
+glm::vec3 toGlm(const vec3 &v) { return glm::vec3(v.x(), v.y(), v.z()); }
+
+void updateCamera(GLFWwindow *window, float deltaTime, glm::vec3 &m_pos, glm::vec3 &m_U, glm::vec3 &m_V, glm::vec3 &m_W)
+{
+  float moveRatePerFrame = 3.0f * deltaTime;
+
+  if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS) {
+    m_pos = m_pos + m_V * moveRatePerFrame;
+  } else if (glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS) {
+    m_pos = m_pos - m_U * moveRatePerFrame;
+  } else if (glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS) {
+    m_pos = m_pos - m_V * moveRatePerFrame;
+  } else if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS) {
+    m_pos = m_pos + m_U * moveRatePerFrame;
+  } else if (glfwGetKey(window, GLFW_KEY_Q) == GLFW_PRESS) {
+    m_pos = m_pos + m_W * moveRatePerFrame;
+  } else if (glfwGetKey(window, GLFW_KEY_E) == GLFW_PRESS) {
+    m_pos = m_pos - m_W * moveRatePerFrame;
+  }
+
+  float turnRatePerFrame = 1.2f * deltaTime;
+  glm::vec3 worldUp(0.0f, 1.0f, 0.0f);
+
+  // turns left and right
+  if (glfwGetKey(window, GLFW_KEY_LEFT) == GLFW_PRESS) {
+    m_W = glm::mat3(glm::rotate(glm::mat4(1.0f), turnRatePerFrame, worldUp)) * m_W;
+  }
+  if (glfwGetKey(window, GLFW_KEY_RIGHT) == GLFW_PRESS) {
+    m_W = glm::mat3(glm::rotate(glm::mat4(1.0f), -turnRatePerFrame, worldUp)) * m_W;
+  }
+
+  // looks up and down, stops before straight up or down
+  if (glfwGetKey(window, GLFW_KEY_UP) == GLFW_PRESS) {
+    glm::vec3 newW = glm::mat3(glm::rotate(glm::mat4(1.0f), turnRatePerFrame, m_U)) * m_W;
+    if (std::abs(newW.y) < 0.99f) {
+      m_W = newW;
+    }
+  }
+  if (glfwGetKey(window, GLFW_KEY_DOWN) == GLFW_PRESS) {
+    glm::vec3 newW = glm::mat3(glm::rotate(glm::mat4(1.0f), -turnRatePerFrame, m_U)) * m_W;
+    if (std::abs(newW.y) < 0.99f) {
+      m_W = newW;
+    }
+  }
+
+  // rebuilds the camera axes
+  m_W = glm::normalize(m_W);
+  m_U = glm::normalize(glm::cross(worldUp, m_W));
+  m_V = glm::cross(m_W, m_U);
+}
+
+void launchSubframe( sutil::CUDAOutputBuffer<uchar4>& output_buffer, RendererState& state )
+{
+    // Launch
+    uchar4* result_buffer_data = output_buffer.map();
+    state.params.image         = result_buffer_data;
+    CUDA_CHECK( cudaMemcpyAsync(
+                reinterpret_cast<void*>( state.d_params ),
+                &state.params, sizeof( Params ),
+                cudaMemcpyHostToDevice, state.stream
+                ) );
+
+    OPTIX_CHECK( optixLaunch(
+                state.pipeline,
+                state.stream,
+                state.d_params,
+                sizeof( Params ),
+                &state.sbt,
+                state.params.image_width,   // launch width
+                state.params.image_height,  // launch height
+                1                           // launch depth
+                ) );
+    output_buffer.unmap();
+    CUDA_SYNC_CHECK();
+}
+
+void displaySubframe( sutil::CUDAOutputBuffer<uchar4>& output_buffer, sutil::GLDisplay& gl_display, GLFWwindow* window )
+{
+    // Display
+    int framebuf_res_x = 0;  // The display's resolution (could be HDPI res)
+    int framebuf_res_y = 0;  //
+    glfwGetFramebufferSize( window, &framebuf_res_x, &framebuf_res_y );
+    gl_display.display(
+            output_buffer.width(),
+            output_buffer.height(),
+            framebuf_res_x,
+            framebuf_res_y,
+            output_buffer.getPBO()
+            );
+}
 
 int main(int argc, char* argv[]){
   int         width  = 1024;
@@ -52,56 +151,87 @@ int main(int argc, char* argv[]){
     createPipeline( state );
     createSBT( state, scene );
 
-    sutil::CUDAOutputBuffer<uchar4> output_buffer( sutil::CUDAOutputBufferType::CUDA_DEVICE, width, height );
+    CUDA_CHECK( cudaStreamCreate( &state.stream ) );
+    CUDA_CHECK( cudaMalloc( reinterpret_cast<void**>( &state.d_params ), sizeof( Params ) ) );
 
-    // launch
+    state.params.image_width  = width;
+    state.params.image_height = height;
+    state.params.handle       = state.iasHandle;
+
+    // setup Camera
+    vec3 viewDir(scene.camera.viewDir.x, scene.camera.viewDir.y, scene.camera.viewDir.z);
+    vec3 origin(scene.camera.position.x, scene.camera.position.y, scene.camera.position.z);
+    auto pCam = std::make_shared<PerspectiveCamera>(viewDir, origin, height, width, scene.camera.imagePlaneWidth, scene.camera.focalLength);
+
+    state.params.cam_left        = pCam->getLeft();
+    state.params.cam_right       = pCam->getRight();
+    state.params.cam_bottom      = pCam->getBottom();
+    state.params.cam_top         = pCam->getTop();
+    state.params.cam_focalLength = pCam->getFocalLength();
+
+    // seed local copies from the camera; m_pos changes with keyboard movement
+    glm::vec3 m_pos = toGlm(pCam->getOrigin());
+    glm::vec3 m_U = toGlm(pCam->getU());
+    glm::vec3 m_V = toGlm(pCam->getV());
+    glm::vec3 m_W = toGlm(pCam->getW());
+
+    GLFWwindow* window = sutil::initUI( "OptixRayTracer", width, height );
+
+    //
+    // Render loop
+    //
     {
-        CUDA_CHECK( cudaStreamCreate( &state.stream ) );
+        sutil::CUDAOutputBuffer<uchar4> output_buffer(
+                sutil::CUDAOutputBufferType::GL_INTEROP,
+                width,
+                height
+                );
 
-        state.params.image        = output_buffer.map();
-        state.params.image_width  = width;
-        state.params.image_height = height;
-        state.params.handle       = state.iasHandle;
+        output_buffer.setStream( state.stream );
+        sutil::GLDisplay gl_display;
 
-        // setup Camera
-        vec3 viewDir(scene.camera.viewDir.x, scene.camera.viewDir.y, scene.camera.viewDir.z);
-        vec3 origin(scene.camera.position.x, scene.camera.position.y, scene.camera.position.z);
-        auto pCam = std::make_shared<PerspectiveCamera>(viewDir, origin, height, width, scene.camera.imagePlaneWidth, scene.camera.focalLength);
+        std::chrono::duration<double> state_update_time( 0.0 );
+        std::chrono::duration<double> render_time( 0.0 );
+        std::chrono::duration<double> display_time( 0.0 );
 
-        // copy the camera into the launch params
-        state.params.cam_eye         = toFloat3(pCam->getOrigin());
-        state.params.cam_u           = toFloat3(pCam->getU());
-        state.params.cam_v           = toFloat3(pCam->getV());
-        state.params.cam_w           = toFloat3(pCam->getW());
-        state.params.cam_left        = pCam->getLeft();
-        state.params.cam_right       = pCam->getRight();
-        state.params.cam_bottom      = pCam->getBottom();
-        state.params.cam_top         = pCam->getTop();
-        state.params.cam_focalLength = pCam->getFocalLength();
+        double lastTime = glfwGetTime();
 
-        CUDA_CHECK( cudaMalloc( reinterpret_cast<void**>( &state.d_params ), sizeof( Params ) ) );
-        CUDA_CHECK( cudaMemcpy(
-                    reinterpret_cast<void*>( state.d_params ),
-                    &state.params, sizeof( state.params ),
-                    cudaMemcpyHostToDevice
-                    ) );
+        do
+        {
+            auto t0 = std::chrono::steady_clock::now();
+            glfwPollEvents();
 
-        OPTIX_CHECK( optixLaunch( state.pipeline, state.stream, state.d_params, sizeof( Params ), &state.sbt, width, height, /*depth=*/1 ) );
+            double currentTime = glfwGetTime();
+            float deltaTime = currentTime - lastTime;
+            lastTime = currentTime;
+
+            updateCamera(window, deltaTime, m_pos, m_U, m_V, m_W);
+            state.params.cam_eye = toFloat3(m_pos);
+            state.params.cam_u   = toFloat3(m_U);
+            state.params.cam_v   = toFloat3(m_V);
+            state.params.cam_w   = toFloat3(m_W);
+            auto t1 = std::chrono::steady_clock::now();
+            state_update_time += t1 - t0;
+            t0 = t1;
+
+            launchSubframe( output_buffer, state );
+            t1 = std::chrono::steady_clock::now();
+            render_time += t1 - t0;
+            t0 = t1;
+
+            displaySubframe( output_buffer, gl_display, window );
+            t1 = std::chrono::steady_clock::now();
+            display_time += t1 - t0;
+
+            sutil::displayStats( state_update_time, render_time, display_time );
+
+            glfwSwapBuffers( window );
+        } while( !glfwWindowShouldClose( window ) );
         CUDA_SYNC_CHECK();
-
-        output_buffer.unmap();
-        CUDA_CHECK( cudaFree( reinterpret_cast<void*>( state.d_params ) ) );
     }
 
-    // Display results
-    {
-        sutil::ImageBuffer buffer;
-        buffer.data         = output_buffer.getHostPointer();
-        buffer.width        = width;
-        buffer.height       = height;
-        buffer.pixel_format = sutil::BufferImageFormat::UNSIGNED_BYTE4;
-        sutil::displayBufferWindow( "OptixRayTracer", buffer );
-    }
+    sutil::cleanupUI( window );
+    CUDA_CHECK( cudaFree( reinterpret_cast<void*>( state.d_params ) ) );
 
     cleanupState( state );
   }
