@@ -12,10 +12,11 @@ find_package(CUDAToolkit REQUIRED)
 add_library(optixPrograms OBJECT programs.cu)
 set_property(TARGET optixPrograms PROPERTY CUDA_OPTIX_COMPILATION ON)
 set_property(TARGET optixPrograms PROPERTY CUDA_ARCHITECTURES 86)
+target_include_directories(optixPrograms PRIVATE ${OPTIX_SDK})  # <sutil/vec_math.h>
 
 add_executable(OptixRayTracer main.cpp OptixRenderer.cpp)
 target_compile_definitions(OptixRayTracer PRIVATE OPTIXIR_PATH="$<TARGET_OBJECTS:optixPrograms>")
-target_link_libraries(OptixRayTracer PRIVATE CUDA::cudart)
+target_link_libraries(OptixRayTracer PRIVATE CUDA::cudart renderlib)
 
 # sutil (SDK helper library: CUDAOutputBuffer, GLDisplay, etc.)
 target_include_directories(OptixRayTracer PRIVATE

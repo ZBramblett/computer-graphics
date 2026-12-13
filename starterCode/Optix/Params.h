@@ -14,12 +14,29 @@ struct Params
   unsigned int image_width;
   unsigned int image_height;
 
-
-  //Don't have a camera yet, add back later
-//   float3 cam_eye;
-//   float3 cam_u, cam_v, cam_w;
+  // Camera (copied from PerspectiveCamera)
+  float3 cam_eye;
+  float3 cam_u, cam_v, cam_w;
+  float  cam_left, cam_right, cam_bottom, cam_top;
+  float  cam_focalLength;
 
   OptixTraversableHandle handle;  // the IAS
+};
+
+
+// Shared by host and device
+struct Material
+{
+  float3 diffuse;
+  float3 specular;
+  float  phongExp;
+  float  mirrorCoef;
+};
+
+struct PointLight
+{
+  float3 position;
+  float3 intensity;
 };
 
 
@@ -37,5 +54,6 @@ struct MissData
 
 struct HitGroupData
 {
-  // No data needed
+  Material *materials;      // All materials
+  int      *materialIndex;  // Material index per primitive in this GAS
 };

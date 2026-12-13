@@ -1,72 +1,113 @@
 #include <optix.h>
+#include <sutil/cuda/helpers.h>
+#include <sutil/vec_math.h>
 #include "Params.h"
 
 extern "C" {
 __constant__ Params params;
 }
 
+// Write a color into the payload
+static __forceinline__ __device__ void setPayload( float3 p )
+{
+    optixSetPayload_0( __float_as_uint( p.x ) );
+    optixSetPayload_1( __float_as_uint( p.y ) );
+    optixSetPayload_2( __float_as_uint( p.z ) );
+}
+
+// Camera ray through a pixel
+static __forceinline__ __device__ void computeRay( uint3 idx, uint3 dim, float3& origin, float3& direction )
+{
+    // Pixel position on the image plane
+    const float u = params.cam_left   + ( params.cam_right - params.cam_left   ) * idx.x / dim.x;
+    const float v = params.cam_bottom + ( params.cam_top   - params.cam_bottom ) * idx.y / dim.y;
+
+    origin    = params.cam_eye;
+    direction = normalize( -params.cam_focalLength * params.cam_w + u * params.cam_u + v * params.cam_v );
+}
+
+// Normal shader: map the normal from [-1,1] to [0,1]
+static __forceinline__ __device__ float3 normalShade( float3 normal )
+{
+    return ( normal + make_float3( 1.0f ) ) * 0.5f;
+}
+
 //Raygeneration
 extern "C" __global__ void __raygen__rg()
 {
-  // Lookup our location within the launch grid
-  const uint3 idx = optixGetLaunchIndex();
-  const uint3 dim = optixGetLaunchDimensions();
+    // Lookup our location within the launch grid
+    const uint3 idx = optixGetLaunchIndex();
+    const uint3 dim = optixGetLaunchDimensions();
 
-  // Map our launch idx to a screen location and create a ray from the camera
-  // location through the screen
-  float3 ray_origin, ray_direction;
-//   computeRay(idx, dim, ray_origin, ray_direction); not using rn
+    // Map our launch idx to a screen location and create a ray from the camera
+    // location through the screen
+    float3 ray_origin, ray_direction;
+    computeRay( idx, dim, ray_origin, ray_direction );
 
-  // Trace the ray against our scene hierarchy
-//   unsigned int p0, p1, p2;
-//   optixTrace(
-//     params.handle,
-//     ray_origin,
-//     ray_direction,
-//     0.0f,// Min intersection distance
-//     1e16f,// Max intersection distance
-//     0.0f,// rayTime -- used for motion blur
-//     OptixVisibilityMask(255),// Specify always visible
-//     OPTIX_RAY_FLAG_NONE,
-//     0,// SBT offset   -- See SBT discussion
-//     RAY_TYPE_COUNT,// SBT stride   -- See SBT discussion
-//     0,// missSBTIndex -- See SBT discussion
-//     p0,
-//     p1,
-//     p2);
-//   float3 result;
-//   result.x = __uint_as_float(p0);
-//   result.y = __uint_as_float(p1);
-//   result.z = __uint_as_float(p2);
+    // Trace the ray against our scene hierarchy
+    unsigned int p0, p1, p2;
+    optixTrace(
+            params.handle,
+            ray_origin,
+            ray_direction,
+            0.0f,                // Min intersection distance
+            1e16f,               // Max intersection distance
+            0.0f,                // rayTime -- used for motion blur
+            OptixVisibilityMask( 255 ), // Specify always visible
+            OPTIX_RAY_FLAG_NONE,
+            RAY_TYPE_RADIANCE,   // SBT offset
+            RAY_TYPE_COUNT,      // SBT stride
+            RAY_TYPE_RADIANCE,   // missSBTIndex
+            p0, p1, p2 );
+    float3 result;
+    result.x = __uint_as_float( p0 );
+    result.y = __uint_as_float( p1 );
+    result.z = __uint_as_float( p2 );
 
-  // Record results in our output raster
-  //making a gradient
-  float fraction1 = float(idx.x) / (dim.x - 1);
-  float fraction2 = float(idx.y) / (dim.y - 1);
-  float red = 255.0f * fraction1;
-  float green = 255.0f * fraction2;
-
-  params.image[idx.y * params.image_width + idx.x] = make_uchar4(red, green, 64.0, 255.0);
+    // Record results in our output raster
+    params.image[idx.y * params.image_width + idx.x] = sutil::make_color( result );
 }
+
 //What to do on miss
 extern "C" __global__ void __miss__radiance()
 {
-
+    MissData* miss_data  = reinterpret_cast<MissData*>( optixGetSbtDataPointer() );
+    setPayload( miss_data->bg_color );
 }
 
 extern "C" __global__ void __miss__shadow()
 {
 
 }
+
 //What to do on a hit
 extern "C" __global__ void __closesthit__triangle()
 {
+    // Triangle vertices, then the face normal
+    float3 v[3];
+    optixGetTriangleVertexData( v );
+    const float3 normal = normalize( cross( v[1] - v[0], v[2] - v[0] ) );
 
+    setPayload( normalShade( normal ) );
 }
 
 extern "C" __global__ void __closesthit__sphere()
 {
+    float  t_hit = optixGetRayTmax();
 
+    const float3 ray_orig = optixGetWorldRayOrigin();
+    const float3 ray_dir  = optixGetWorldRayDirection();
+
+    float4 q;
+    // sphere center (q.x, q.y, q.z), sphere radius q.w
+    optixGetSphereData( &q );
+
+    float3 world_raypos = ray_orig + t_hit * ray_dir;
+    float3 obj_raypos   = optixTransformPointFromWorldToObjectSpace( world_raypos );
+    float3 obj_normal   = ( obj_raypos - make_float3( q ) ) / q.w;
+    float3 world_normal = normalize( optixTransformNormalFromObjectToWorldSpace( obj_normal ) );
+
+    setPayload( normalShade( world_normal ) );
 }
 
 extern "C" __global__ void __closesthit__shadow()

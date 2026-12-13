@@ -2,6 +2,7 @@
 #include <optix.h>
 #include <cuda_runtime.h>
 #include "Params.h"
+#include "OptixSceneLoader.h"
 
 // SBT record: header (filled by optixSbtRecordPackHeader) + our per-record data
 template<typename T>
@@ -42,6 +43,11 @@ struct RendererState
   OptixProgramGroup missGroups[2] = {};
   OptixProgramGroup hitGroups[4]  = {};
 
+  // Material data on the GPU
+  CUdeviceptr d_materials      = 0;
+  CUdeviceptr d_triMaterial    = 0;
+  CUdeviceptr d_sphereMaterial = 0;
+
   CUstream stream = 0;
   Params params = {};
   CUdeviceptr d_params = 0;
@@ -51,12 +57,12 @@ struct RendererState
 
 // Setup stages, called in this order (same order as optixPathTracer's main)
 void createContext(RendererState &state);
-void buildAccel(RendererState &state);  // calls the three below
-void buildTriangleGas(RendererState &state);
-void buildSphereGas(RendererState &state);
+void buildAccel(RendererState &state, const SceneData &scene);  // calls the three below
+void buildTriangleGas(RendererState &state, const SceneData &scene);
+void buildSphereGas(RendererState &state, const SceneData &scene);
 void buildIas(RendererState &state);
 void createModule(RendererState &state);
 void createProgramGroups(RendererState &state);
 void createPipeline(RendererState &state);
-void createSBT(RendererState &state);
+void createSBT(RendererState &state, const SceneData &scene);
 void cleanupState(RendererState &state);

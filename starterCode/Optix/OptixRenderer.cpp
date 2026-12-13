@@ -4,7 +4,6 @@
 #include <sutil/Exception.h>
 #include <sutil/vec_math.h>
 
-#include <array>
 #include <cstring>
 #include <fstream>
 #include <iomanip>
@@ -41,29 +40,28 @@ void createContext( RendererState& state )
 }
 
 // Builds every acceleration structure: one GAS per primitive type, then the IAS over them
-void buildAccel( RendererState& state )
+void buildAccel( RendererState& state, const SceneData& scene )
 {
-    buildTriangleGas( state );
-    buildSphereGas( state );
+    buildTriangleGas( state, scene );
+    buildSphereGas( state, scene );
     buildIas( state );
 }
 
 // Builds the triangle GAS (from optixTriangle.cpp "accel handling")
-void buildTriangleGas( RendererState& state )
+void buildTriangleGas( RendererState& state, const SceneData& scene )
 {
+    // Skip if the scene has no triangles
+    if( scene.triVertices.empty() )
+        return;
+
     // Use default options for simplicity.  In a real use case we would want to
     // enable compaction, etc
     OptixAccelBuildOptions accel_options = {};
     accel_options.buildFlags = OPTIX_BUILD_FLAG_NONE;
     accel_options.operation  = OPTIX_BUILD_OPERATION_BUILD;
 
-    // Triangle build input: simple list of three vertices
-    const std::array<float3, 3> vertices =
-    { {
-          { -0.5f, -0.5f, 0.0f },
-          {  0.5f, -0.5f, 0.0f },
-          {  0.0f,  0.5f, 0.0f }
-    } };
+    // Triangle build input: list of vertices, three per triangle
+    const std::vector<float3>& vertices = scene.triVertices;
 
     const size_t vertices_size = sizeof( float3 )*vertices.size();
     CUdeviceptr d_vertices=0;
@@ -126,32 +124,35 @@ void buildTriangleGas( RendererState& state )
 }
 
 // Builds the sphere GAS, with compaction (from optixSphere.cpp "accel handling")
-void buildSphereGas( RendererState& state )
+void buildSphereGas( RendererState& state, const SceneData& scene )
 {
+    // Skip if the scene has no spheres
+    if( scene.sphereCenters.empty() )
+        return;
+
     OptixAccelBuildOptions accel_options = {};
     accel_options.buildFlags = OPTIX_BUILD_FLAG_ALLOW_COMPACTION | OPTIX_BUILD_FLAG_ALLOW_RANDOM_VERTEX_ACCESS;
     accel_options.operation  = OPTIX_BUILD_OPERATION_BUILD;
 
     // sphere build input
 
-    float3 sphereVertex = make_float3( 0.f, 0.f, 0.f );
-    float  sphereRadius = 1.5f;
+    const size_t numSpheres = scene.sphereCenters.size();
 
     CUdeviceptr d_vertex_buffer;
-    CUDA_CHECK( cudaMalloc( reinterpret_cast<void**>( &d_vertex_buffer ), sizeof( float3 ) ) );
-    CUDA_CHECK( cudaMemcpy( reinterpret_cast<void*>( d_vertex_buffer ), &sphereVertex,
-                            sizeof( float3 ), cudaMemcpyHostToDevice ) );
+    CUDA_CHECK( cudaMalloc( reinterpret_cast<void**>( &d_vertex_buffer ), sizeof( float3 ) * numSpheres ) );
+    CUDA_CHECK( cudaMemcpy( reinterpret_cast<void*>( d_vertex_buffer ), scene.sphereCenters.data(),
+                            sizeof( float3 ) * numSpheres, cudaMemcpyHostToDevice ) );
 
     CUdeviceptr d_radius_buffer;
-    CUDA_CHECK( cudaMalloc( reinterpret_cast<void**>( &d_radius_buffer ), sizeof( float ) ) );
-    CUDA_CHECK( cudaMemcpy( reinterpret_cast<void*>( d_radius_buffer ), &sphereRadius, sizeof( float ),
+    CUDA_CHECK( cudaMalloc( reinterpret_cast<void**>( &d_radius_buffer ), sizeof( float ) * numSpheres ) );
+    CUDA_CHECK( cudaMemcpy( reinterpret_cast<void*>( d_radius_buffer ), scene.sphereRadii.data(), sizeof( float ) * numSpheres,
                             cudaMemcpyHostToDevice ) );
 
     OptixBuildInput sphere_input = {};
 
     sphere_input.type                      = OPTIX_BUILD_INPUT_TYPE_SPHERES;
     sphere_input.sphereArray.vertexBuffers = &d_vertex_buffer;
-    sphere_input.sphereArray.numVertices   = 1;
+    sphere_input.sphereArray.numVertices   = static_cast<unsigned int>( numSpheres );
     sphere_input.sphereArray.radiusBuffers = &d_radius_buffer;
 
     uint32_t sphere_input_flags[1]         = {OPTIX_GEOMETRY_FLAG_NONE};
@@ -216,19 +217,29 @@ void buildIas( RendererState& state )
                                  0, 1, 0, 0,
                                  0, 0, 1, 0 };
 
-    std::vector<OptixInstance> instances( 2 );
-
-    for( size_t i = 0; i < instances.size(); ++i )
-    {
-        memcpy( instances[i].transform, identity, sizeof( float ) * 12 );
-        instances[i].visibilityMask = 255;
-    }
+    std::vector<OptixInstance> instances;
 
     // sbtOffset picks the instance's first hit record: triangles use records 0-1, spheres 2-3
-    instances[0].traversableHandle = state.triangleGasHandle;
-    instances[0].sbtOffset         = 0;
-    instances[1].traversableHandle = state.sphereGasHandle;
-    instances[1].sbtOffset         = RAY_TYPE_COUNT;
+    if( state.triangleGasHandle )
+    {
+        OptixInstance instance = {};
+        memcpy( instance.transform, identity, sizeof( float ) * 12 );
+        instance.visibilityMask    = 255;
+        instance.traversableHandle = state.triangleGasHandle;
+        instance.sbtOffset         = 0;
+        instances.push_back( instance );
+    }
+    if( state.sphereGasHandle )
+    {
+        OptixInstance instance = {};
+        memcpy( instance.transform, identity, sizeof( float ) * 12 );
+        instance.visibilityMask    = 255;
+        instance.traversableHandle = state.sphereGasHandle;
+        instance.sbtOffset         = RAY_TYPE_COUNT;
+        instances.push_back( instance );
+    }
+    if( instances.empty() )
+        throw sutil::Exception( "Scene has no supported shapes" );
 
     size_t      instances_size_in_bytes = sizeof( OptixInstance ) * instances.size();
     CUDA_CHECK( cudaMalloc( ( void** )&state.d_instances, instances_size_in_bytes ) );
@@ -447,9 +458,25 @@ void createPipeline( RendererState& state )
   std::cout << "Pipeline created" << std::endl;
 }
 
-// Set up shader binding table
-void createSBT( RendererState& state )
+// Copy a vector to a new GPU buffer
+template<typename T>
+static CUdeviceptr uploadVector( const std::vector<T>& data )
 {
+  CUdeviceptr d_data = 0;
+  const size_t size = sizeof(T) * data.size();
+  CUDA_CHECK(cudaMalloc(reinterpret_cast<void **>(&d_data), size));
+  CUDA_CHECK(cudaMemcpy(reinterpret_cast<void *>(d_data), data.data(), size, cudaMemcpyHostToDevice));
+  return d_data;
+}
+
+// Set up shader binding table
+void createSBT( RendererState& state, const SceneData& scene )
+{
+  // Upload materials and per-primitive material indices
+  state.d_materials      = uploadVector(scene.materials);
+  state.d_triMaterial    = uploadVector(scene.triMaterial);
+  state.d_sphereMaterial = uploadVector(scene.sphereMaterial);
+
   OptixShaderBindingTable& sbt = state.sbt;
 
   CUdeviceptr raygen_record;
@@ -467,7 +494,7 @@ void createSBT( RendererState& state )
   size_t miss_record_size = sizeof(MissSbtRecord)* 2;
   CUDA_CHECK(cudaMalloc(reinterpret_cast<void **>(&miss_record), miss_record_size));
   MissSbtRecord missSbtRecords[2] = {};
-  missSbtRecords[0].data = { 0.3f, 0.1f, 0.2f };
+  missSbtRecords[0].data.bg_color = scene.bgColor;
   for (int i = 0; i < 2 ; i++){
     OPTIX_CHECK(optixSbtRecordPackHeader(state.missGroups[i], &missSbtRecords[i]));
   }
@@ -483,7 +510,13 @@ void createSBT( RendererState& state )
   HitGroupSbtRecord hgSbtRecords[4] = {};
   for (int i = 0; i < 4; i++){
     OPTIX_CHECK(optixSbtRecordPackHeader(state.hitGroups[i], &hgSbtRecords[i]));
+    hgSbtRecords[i].data.materials = reinterpret_cast<Material *>(state.d_materials);
   }
+  // Records 0-1 are triangles, 2-3 are spheres
+  hgSbtRecords[0].data.materialIndex = reinterpret_cast<int *>(state.d_triMaterial);
+  hgSbtRecords[1].data.materialIndex = reinterpret_cast<int *>(state.d_triMaterial);
+  hgSbtRecords[2].data.materialIndex = reinterpret_cast<int *>(state.d_sphereMaterial);
+  hgSbtRecords[3].data.materialIndex = reinterpret_cast<int *>(state.d_sphereMaterial);
   CUDA_CHECK(cudaMemcpy(
     reinterpret_cast<void *>(hitgroup_record),
     hgSbtRecords,
@@ -507,6 +540,9 @@ void cleanupState( RendererState& state )
   CUDA_CHECK(cudaFree(reinterpret_cast<void *>(state.sbt.hitgroupRecordBase)));
   CUDA_CHECK(cudaFree(reinterpret_cast<void *>(state.d_triangleGasOutputBuffer)));
   CUDA_CHECK(cudaFree(reinterpret_cast<void *>(state.d_sphereGasOutputBuffer)));
+  CUDA_CHECK(cudaFree(reinterpret_cast<void *>(state.d_materials)));
+  CUDA_CHECK(cudaFree(reinterpret_cast<void *>(state.d_triMaterial)));
+  CUDA_CHECK(cudaFree(reinterpret_cast<void *>(state.d_sphereMaterial)));
   CUDA_CHECK(cudaFree(reinterpret_cast<void *>(state.d_instances)));
   CUDA_CHECK(cudaFree(reinterpret_cast<void *>(state.d_iasOutputBuffer)));
 
