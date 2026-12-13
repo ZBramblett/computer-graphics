@@ -35,17 +35,17 @@ void updateCamera(GLFWwindow *window, float deltaTime, glm::vec3 &m_pos, glm::ve
   float moveRatePerFrame = 3.0f * deltaTime;
 
   if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS) {
-    m_pos = m_pos + m_V * moveRatePerFrame;
+    m_pos = m_pos - m_W * moveRatePerFrame;
   } else if (glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS) {
     m_pos = m_pos - m_U * moveRatePerFrame;
   } else if (glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS) {
-    m_pos = m_pos - m_V * moveRatePerFrame;
+    m_pos = m_pos + m_W * moveRatePerFrame;
   } else if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS) {
     m_pos = m_pos + m_U * moveRatePerFrame;
-  } else if (glfwGetKey(window, GLFW_KEY_Q) == GLFW_PRESS) {
-    m_pos = m_pos + m_W * moveRatePerFrame;
-  } else if (glfwGetKey(window, GLFW_KEY_E) == GLFW_PRESS) {
-    m_pos = m_pos - m_W * moveRatePerFrame;
+  } else if (glfwGetKey(window, GLFW_KEY_SPACE) == GLFW_PRESS) {
+    m_pos = m_pos + m_V * moveRatePerFrame;
+  } else if (glfwGetKey(window, GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS) {
+    m_pos = m_pos - m_V * moveRatePerFrame;
   }
 
   float turnRatePerFrame = 1.2f * deltaTime;
