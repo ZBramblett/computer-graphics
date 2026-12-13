@@ -37,7 +37,9 @@ static __forceinline__ __device__ float3 lambertian(const Material &mat, float3 
 {
     if( dot( normal, optixGetWorldRayDirection()) > 0.0f )
         normal = -normal;
+
     float3 result = make_float3( 0.0f );
+
     for( unsigned int i = 0; i < params.numLights; i++){
         const PointLight& light = params.lights[i];
         float3 lightDir = normalize( light.position - hitpoint );
@@ -47,10 +49,30 @@ static __forceinline__ __device__ float3 lambertian(const Material &mat, float3 
     return result;
 }
 
+// Blinn-Phong shader!
+static __forceinline__ __device__ float3 blinnPhong(const Material &mat, float3 hitpoint, float3 normal)
+{
+  if (dot(normal, optixGetWorldRayDirection()) > 0.0f)
+    normal = -normal;
+
+  float3 viewDir = normalize(-optixGetWorldRayDirection());
+  float3 result = make_float3(0.0f);
+
+  for (unsigned int i = 0; i < params.numLights; i++) {
+    const PointLight &light = params.lights[i];
+    float3 lightDir = normalize(light.position - hitpoint);
+    float diff = fmaxf(0.0f, dot(lightDir, normal));
+    float3 halfVec = normalize(lightDir + viewDir);
+    float blinnLighting = pow(fmaxf(0.0f, dot(normal, halfVec)), mat.phongExp);
+    result += light.intensity * (diff * mat.diffuse + mat.specular * blinnLighting);
+  }
+  return result;
+}
+
 //Shade function that takes in the material to determine what shader to use
 static __forceinline__ __device__ float3 shade( const Material& mat, float3 hitPoint, float3 normal){
     switch( mat.shadeType ){
-        // case BLINNPHONG: return blinnPhong();
+        case BLINNPHONG: return blinnPhong(mat, hitPoint, normal);
         // case MIRROR:     return mirror();
         default:         return lambertian(mat, hitPoint, normal);
     }
