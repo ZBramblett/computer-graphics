@@ -33,11 +33,8 @@ static __forceinline__ __device__ float3 normalShade( float3 normal )
 }
 
 // Lambertian shader boyyy
-static __forceinline__ __device__ float3 lambertian (float3 hitpoint, float3 normal)
+static __forceinline__ __device__ float3 lambertian(const Material &mat, float3 hitpoint, float3 normal)
 {
-    const HitGroupData* hitData = reinterpret_cast<HitGroupData*>(optixGetSbtDataPointer() );
-    const Material& mat = hitData->materials[ hitData->materialIndex[optixGetPrimitiveIndex() ]];
-
     if( dot( normal, optixGetWorldRayDirection()) > 0.0f )
         normal = -normal;
     float3 result = make_float3( 0.0f );
@@ -48,6 +45,15 @@ static __forceinline__ __device__ float3 lambertian (float3 hitpoint, float3 nor
         result += light.intensity * diff * mat.diffuse;
     }
     return result;
+}
+
+//Shade function that takes in the material to determine what shader to use
+static __forceinline__ __device__ float3 shade( const Material& mat, float3 hitPoint, float3 normal){
+    switch( mat.shadeType ){
+        // case BLINNPHONG: return blinnPhong();
+        // case MIRROR:     return mirror();
+        default:         return lambertian(mat, hitPoint, normal);
+    }
 }
 
 //Raygeneration
@@ -106,7 +112,11 @@ extern "C" __global__ void __closesthit__triangle()
     optixGetTriangleVertexData( v );
     const float3 normal = normalize( cross( v[1] - v[0], v[2] - v[0] ) );
 
-    setPayload( normalShade( normal ) );
+    const float3 hitPoint = optixGetWorldRayOrigin() * optixGetRayTmax() * optixGetWorldRayDirection();
+    const HitGroupData * hitData = reinterpret_cast<HitGroupData*>(optixGetSbtDataPointer() );
+    const Material& mat = hitData->materials[ hitData->materialIndex[optixGetPrimitiveIndex()]];
+
+    setPayload( shade(mat, hitPoint, normal) );
 }
 
 extern "C" __global__ void __closesthit__sphere()
@@ -125,10 +135,15 @@ extern "C" __global__ void __closesthit__sphere()
     float3 obj_normal   = ( obj_raypos - make_float3( q ) ) / q.w;
     float3 world_normal = normalize( optixTransformNormalFromObjectToWorldSpace( obj_normal ) );
 
-    setPayload( normalShade( world_normal ) );
+    const HitGroupData *hitData = reinterpret_cast < HitGroupData *> (optixGetSbtDataPointer());
+    const Material &mat = hitData->materials[hitData->materialIndex[optixGetPrimitiveIndex()]];
+
+    setPayload( shade(mat, world_raypos, world_normal) );
 }
 
 extern "C" __global__ void __closesthit__shadow()
 {
 
 }
+
+

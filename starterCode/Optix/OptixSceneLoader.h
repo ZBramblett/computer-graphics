@@ -94,6 +94,14 @@ public:
       mat.mirrorCoef = 1.0f;
     }
 
+    if (shaderDesc.type == "BlinnPhong" || shaderDesc.type == "Phong") {
+      mat.shadeType = BLINNPHONG;
+    } else if (shaderDesc.type == "Mirror") {
+      mat.shadeType = MIRROR;
+    } else {
+      mat.shadeType = LAMBERTIAN;
+    }
+
     m_materialIndex[shaderDesc.name] = static_cast<int>(m_scene.materials.size());
     m_scene.materials.push_back(mat);
   }

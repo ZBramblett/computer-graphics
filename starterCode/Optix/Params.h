@@ -8,6 +8,12 @@ enum RayType {
   RAY_TYPE_COUNT    = 2
 };
 
+enum ShaderType {
+  LAMBERTIAN = 0,
+  BLINNPHONG = 1,
+  MIRROR     = 2
+};
+
 // Shared by host and device
 struct Material
 {
@@ -15,6 +21,7 @@ struct Material
   float3 specular;
   float  phongExp;
   float  mirrorCoef;
+  int    shadeType;
 };
 
 struct PointLight
