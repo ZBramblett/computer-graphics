@@ -32,6 +32,25 @@ static __forceinline__ __device__ float3 normalShade( float3 normal )
     return ( normal + make_float3( 1.0f ) ) * 0.5f;
 }
 
+static __forceinline__ __device__ bool shadowRaygen( float3 hitpoint, float3 lightDir, float lightDist)
+{
+    unsigned int occluded = 0;
+    optixTrace(
+      params.handle,
+      hitpoint,
+      lightDir,
+      0.0001f,// Min intersection distance (we make small for no self intersection stuff)
+      lightDist,// Max intersection distance
+      0.0f,// rayTime -- used for motion blur
+      OptixVisibilityMask(255),// Specify always visible
+      OPTIX_RAY_FLAG_TERMINATE_ON_FIRST_HIT,
+      RAY_TYPE_SHADOW,// SBT offset
+      RAY_TYPE_COUNT,// SBT stride
+      RAY_TYPE_SHADOW,// missSBTIndex
+      occluded);
+      return occluded != 0;
+}
+
 // Lambertian shader boyyy
 static __forceinline__ __device__ float3 lambertian(const Material &mat, float3 hitpoint, float3 normal)
 {
@@ -43,6 +62,10 @@ static __forceinline__ __device__ float3 lambertian(const Material &mat, float3 
     for( unsigned int i = 0; i < params.numLights; i++){
         const PointLight& light = params.lights[i];
         float3 lightDir = normalize( light.position - hitpoint );
+        float lightDis = length(light.position - hitpoint);
+        if (shadowRaygen(hitpoint, lightDir, lightDis)){
+            continue;
+        }
         float diff = fmaxf( 0.0f, dot( lightDir, normal ) );
         result += light.intensity * diff * mat.diffuse;
     }
@@ -61,6 +84,10 @@ static __forceinline__ __device__ float3 blinnPhong(const Material &mat, float3 
   for (unsigned int i = 0; i < params.numLights; i++) {
     const PointLight &light = params.lights[i];
     float3 lightDir = normalize(light.position - hitpoint);
+    float lightDis = length(light.position - hitpoint);
+    if (shadowRaygen(hitpoint, lightDir, lightDis)) {
+      continue;
+    }
     float diff = fmaxf(0.0f, dot(lightDir, normal));
     float3 halfVec = normalize(lightDir + viewDir);
     float blinnLighting = pow(fmaxf(0.0f, dot(normal, halfVec)), mat.phongExp);
@@ -134,7 +161,7 @@ extern "C" __global__ void __closesthit__triangle()
     optixGetTriangleVertexData( v );
     const float3 normal = normalize( cross( v[1] - v[0], v[2] - v[0] ) );
 
-    const float3 hitPoint = optixGetWorldRayOrigin() * optixGetRayTmax() * optixGetWorldRayDirection();
+    const float3 hitPoint = optixGetWorldRayOrigin() + optixGetRayTmax() * optixGetWorldRayDirection();
     const HitGroupData * hitData = reinterpret_cast<HitGroupData*>(optixGetSbtDataPointer() );
     const Material& mat = hitData->materials[ hitData->materialIndex[optixGetPrimitiveIndex()]];
 
@@ -165,7 +192,7 @@ extern "C" __global__ void __closesthit__sphere()
 
 extern "C" __global__ void __closesthit__shadow()
 {
-
+    optixSetPayload_0(1);
 }
 
 
