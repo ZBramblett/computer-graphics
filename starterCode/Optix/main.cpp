@@ -32,7 +32,7 @@ glm::vec3 toGlm(const vec3 &v) { return glm::vec3(v.x(), v.y(), v.z()); }
 
 void updateCamera(GLFWwindow *window, float deltaTime, glm::vec3 &m_pos, glm::vec3 &m_U, glm::vec3 &m_V, glm::vec3 &m_W)
 {
-  float moveRatePerFrame = 3.0f * deltaTime;
+  float moveRatePerFrame = 5.0f * deltaTime;
 
   if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS) {
     m_pos = m_pos - m_W * moveRatePerFrame;
@@ -198,6 +198,11 @@ int main(int argc, char* argv[]){
         std::chrono::duration<double> display_time( 0.0 );
 
         double lastTime = glfwGetTime();
+        
+        //set spin speed
+        float spinSpeed = .5f;
+        bool spinLights = false;
+        bool lWasDown = false;
 
         do
         {
@@ -217,7 +222,26 @@ int main(int argc, char* argv[]){
             state_update_time += t1 - t0;
             t0 = t1;
 
-            launchSubframe( output_buffer, state );
+
+            //toggle for light spin
+            bool lDown = glfwGetKey(window, GLFW_KEY_L) == GLFW_PRESS;
+            if (lDown && !lWasDown) {
+              spinLights = !spinLights;
+            }
+
+            // light spin
+            float angle = spinSpeed * deltaTime;
+            if (spinLights){
+              for (PointLight &light : scene.lights) {
+                float x = light.position.x;
+                float z = light.position.z;
+                light.position.x = x * cos(angle) - z * sin(angle);
+                light.position.z = x * sin(angle) + z * cos(angle);
+              }
+              CUDA_CHECK(cudaMemcpy(state.params.lights, scene.lights.data(), sizeof(PointLight) * scene.lights.size(), cudaMemcpyHostToDevice));
+            }
+
+            launchSubframe(output_buffer, state);
             t1 = std::chrono::steady_clock::now();
             render_time += t1 - t0;
             t0 = t1;
@@ -229,6 +253,8 @@ int main(int argc, char* argv[]){
             sutil::displayStats( state_update_time, render_time, display_time );
 
             glfwSwapBuffers( window );
+
+            lWasDown = lDown;
         } while( !glfwWindowShouldClose( window ) );
         CUDA_SYNC_CHECK();
     }

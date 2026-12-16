@@ -1,0 +1,527 @@
+{
+    "scene": {
+        "camera": [
+            {
+                "position": "0 18 24",
+                "viewDir": "0 -0.7 -1",
+                "focalLength": 1.0,
+                "imagePlaneWidth": 1.0,
+                "_name": "main",
+                "_type": "perspective"
+            }
+        ],
+        "light": [
+            {
+                "position": "0 4 -4.5",
+                "intensity": "20.0 0.0 0.0",
+                "_type": "point"
+            },
+            {
+                "position": "3.9 4 2.25",
+                "intensity": "0.0 20.0 0.0",
+                "_type": "point"
+            },
+            {
+                "position": "-3.9 4 2.25",
+                "intensity": "0.0 0.0 20.0",
+                "_type": "point"
+            }
+        ],
+        "shader": [
+            {
+                "diffuse": "0.8 0.8 0.8",
+                "_name": "whiteFloor",
+                "_type": "Lambertian"
+            },
+            {
+                "diffuse": "0.8 0.8 0.8",
+                "_name": "whiteMatte",
+                "_type": "Lambertian"
+            },
+            {
+                "diffuse": "0.8 0.8 0.8",
+                "specular": "1.0 1.0 1.0",
+                "phongExp": 8,
+                "_name": "whiteShiny8",
+                "_type": "BlinnPhong"
+            },
+            {
+                "diffuse": "0.8 0.8 0.8",
+                "specular": "1.0 1.0 1.0",
+                "phongExp": 32,
+                "_name": "whiteShiny32",
+                "_type": "BlinnPhong"
+            },
+            {
+                "diffuse": "0.8 0.8 0.8",
+                "specular": "1.0 1.0 1.0",
+                "phongExp": 128,
+                "_name": "whiteShiny128",
+                "_type": "BlinnPhong"
+            }
+        ],
+        "shape": [
+            {
+                "shader": {
+                    "_ref": "whiteFloor"
+                },
+                "v0": "-10.0 0 -10.0",
+                "v1": "10.0 0 -10.0",
+                "v2": "10.0 0 10.0",
+                "_name": "floor1",
+                "_type": "triangle"
+            },
+            {
+                "shader": {
+                    "_ref": "whiteFloor"
+                },
+                "v0": "-10.0 0 -10.0",
+                "v1": "10.0 0 10.0",
+                "v2": "-10.0 0 10.0",
+                "_name": "floor2",
+                "_type": "triangle"
+            },
+            {
+                "shader": {
+                    "_ref": "whiteShiny128"
+                },
+                "center": "0.000 1.000 0.000",
+                "radius": 1.0,
+                "_name": "sphere0",
+                "_type": "sphere"
+            },
+            {
+                "shader": {
+                    "_ref": "whiteShiny32"
+                },
+                "center": "3.000 0.750 0.000",
+                "radius": 0.75,
+                "_name": "sphere1",
+                "_type": "sphere"
+            },
+            {
+                "shader": {
+                    "_ref": "whiteShiny32"
+                },
+                "center": "2.121 0.750 2.121",
+                "radius": 0.75,
+                "_name": "sphere2",
+                "_type": "sphere"
+            },
+            {
+                "shader": {
+                    "_ref": "whiteShiny32"
+                },
+                "center": "0.000 0.750 3.000",
+                "radius": 0.75,
+                "_name": "sphere3",
+                "_type": "sphere"
+            },
+            {
+                "shader": {
+                    "_ref": "whiteShiny32"
+                },
+                "center": "-2.121 0.750 2.121",
+                "radius": 0.75,
+                "_name": "sphere4",
+                "_type": "sphere"
+            },
+            {
+                "shader": {
+                    "_ref": "whiteShiny32"
+                },
+                "center": "-3.000 0.750 0.000",
+                "radius": 0.75,
+                "_name": "sphere5",
+                "_type": "sphere"
+            },
+            {
+                "shader": {
+                    "_ref": "whiteShiny32"
+                },
+                "center": "-2.121 0.750 -2.121",
+                "radius": 0.75,
+                "_name": "sphere6",
+                "_type": "sphere"
+            },
+            {
+                "shader": {
+                    "_ref": "whiteShiny32"
+                },
+                "center": "-0.000 0.750 -3.000",
+                "radius": 0.75,
+                "_name": "sphere7",
+                "_type": "sphere"
+            },
+            {
+                "shader": {
+                    "_ref": "whiteShiny32"
+                },
+                "center": "2.121 0.750 -2.121",
+                "radius": 0.75,
+                "_name": "sphere8",
+                "_type": "sphere"
+            },
+            {
+                "shader": {
+                    "_ref": "whiteShiny8"
+                },
+                "center": "5.394 0.500 1.073",
+                "radius": 0.5,
+                "_name": "sphere9",
+                "_type": "sphere"
+            },
+            {
+                "shader": {
+                    "_ref": "whiteShiny8"
+                },
+                "center": "4.573 0.500 3.056",
+                "radius": 0.5,
+                "_name": "sphere10",
+                "_type": "sphere"
+            },
+            {
+                "shader": {
+                    "_ref": "whiteShiny8"
+                },
+                "center": "3.056 0.500 4.573",
+                "radius": 0.5,
+                "_name": "sphere11",
+                "_type": "sphere"
+            },
+            {
+                "shader": {
+                    "_ref": "whiteShiny8"
+                },
+                "center": "1.073 0.500 5.394",
+                "radius": 0.5,
+                "_name": "sphere12",
+                "_type": "sphere"
+            },
+            {
+                "shader": {
+                    "_ref": "whiteShiny8"
+                },
+                "center": "-1.073 0.500 5.394",
+                "radius": 0.5,
+                "_name": "sphere13",
+                "_type": "sphere"
+            },
+            {
+                "shader": {
+                    "_ref": "whiteShiny8"
+                },
+                "center": "-3.056 0.500 4.573",
+                "radius": 0.5,
+                "_name": "sphere14",
+                "_type": "sphere"
+            },
+            {
+                "shader": {
+                    "_ref": "whiteShiny8"
+                },
+                "center": "-4.573 0.500 3.056",
+                "radius": 0.5,
+                "_name": "sphere15",
+                "_type": "sphere"
+            },
+            {
+                "shader": {
+                    "_ref": "whiteShiny8"
+                },
+                "center": "-5.394 0.500 1.073",
+                "radius": 0.5,
+                "_name": "sphere16",
+                "_type": "sphere"
+            },
+            {
+                "shader": {
+                    "_ref": "whiteShiny8"
+                },
+                "center": "-5.394 0.500 -1.073",
+                "radius": 0.5,
+                "_name": "sphere17",
+                "_type": "sphere"
+            },
+            {
+                "shader": {
+                    "_ref": "whiteShiny8"
+                },
+                "center": "-4.573 0.500 -3.056",
+                "radius": 0.5,
+                "_name": "sphere18",
+                "_type": "sphere"
+            },
+            {
+                "shader": {
+                    "_ref": "whiteShiny8"
+                },
+                "center": "-3.056 0.500 -4.573",
+                "radius": 0.5,
+                "_name": "sphere19",
+                "_type": "sphere"
+            },
+            {
+                "shader": {
+                    "_ref": "whiteShiny8"
+                },
+                "center": "-1.073 0.500 -5.394",
+                "radius": 0.5,
+                "_name": "sphere20",
+                "_type": "sphere"
+            },
+            {
+                "shader": {
+                    "_ref": "whiteShiny8"
+                },
+                "center": "1.073 0.500 -5.394",
+                "radius": 0.5,
+                "_name": "sphere21",
+                "_type": "sphere"
+            },
+            {
+                "shader": {
+                    "_ref": "whiteShiny8"
+                },
+                "center": "3.056 0.500 -4.573",
+                "radius": 0.5,
+                "_name": "sphere22",
+                "_type": "sphere"
+            },
+            {
+                "shader": {
+                    "_ref": "whiteShiny8"
+                },
+                "center": "4.573 0.500 -3.056",
+                "radius": 0.5,
+                "_name": "sphere23",
+                "_type": "sphere"
+            },
+            {
+                "shader": {
+                    "_ref": "whiteShiny8"
+                },
+                "center": "5.394 0.500 -1.073",
+                "radius": 0.5,
+                "_name": "sphere24",
+                "_type": "sphere"
+            },
+            {
+                "shader": {
+                    "_ref": "whiteMatte"
+                },
+                "center": "7.750 0.250 0.000",
+                "radius": 0.25,
+                "_name": "sphere25",
+                "_type": "sphere"
+            },
+            {
+                "shader": {
+                    "_ref": "whiteMatte"
+                },
+                "center": "7.486 0.250 2.006",
+                "radius": 0.25,
+                "_name": "sphere26",
+                "_type": "sphere"
+            },
+            {
+                "shader": {
+                    "_ref": "whiteMatte"
+                },
+                "center": "6.712 0.250 3.875",
+                "radius": 0.25,
+                "_name": "sphere27",
+                "_type": "sphere"
+            },
+            {
+                "shader": {
+                    "_ref": "whiteMatte"
+                },
+                "center": "5.480 0.250 5.480",
+                "radius": 0.25,
+                "_name": "sphere28",
+                "_type": "sphere"
+            },
+            {
+                "shader": {
+                    "_ref": "whiteMatte"
+                },
+                "center": "3.875 0.250 6.712",
+                "radius": 0.25,
+                "_name": "sphere29",
+                "_type": "sphere"
+            },
+            {
+                "shader": {
+                    "_ref": "whiteMatte"
+                },
+                "center": "2.006 0.250 7.486",
+                "radius": 0.25,
+                "_name": "sphere30",
+                "_type": "sphere"
+            },
+            {
+                "shader": {
+                    "_ref": "whiteMatte"
+                },
+                "center": "0.000 0.250 7.750",
+                "radius": 0.25,
+                "_name": "sphere31",
+                "_type": "sphere"
+            },
+            {
+                "shader": {
+                    "_ref": "whiteMatte"
+                },
+                "center": "-2.006 0.250 7.486",
+                "radius": 0.25,
+                "_name": "sphere32",
+                "_type": "sphere"
+            },
+            {
+                "shader": {
+                    "_ref": "whiteMatte"
+                },
+                "center": "-3.875 0.250 6.712",
+                "radius": 0.25,
+                "_name": "sphere33",
+                "_type": "sphere"
+            },
+            {
+                "shader": {
+                    "_ref": "whiteMatte"
+                },
+                "center": "-5.480 0.250 5.480",
+                "radius": 0.25,
+                "_name": "sphere34",
+                "_type": "sphere"
+            },
+            {
+                "shader": {
+                    "_ref": "whiteMatte"
+                },
+                "center": "-6.712 0.250 3.875",
+                "radius": 0.25,
+                "_name": "sphere35",
+                "_type": "sphere"
+            },
+            {
+                "shader": {
+                    "_ref": "whiteMatte"
+                },
+                "center": "-7.486 0.250 2.006",
+                "radius": 0.25,
+                "_name": "sphere36",
+                "_type": "sphere"
+            },
+            {
+                "shader": {
+                    "_ref": "whiteMatte"
+                },
+                "center": "-7.750 0.250 0.000",
+                "radius": 0.25,
+                "_name": "sphere37",
+                "_type": "sphere"
+            },
+            {
+                "shader": {
+                    "_ref": "whiteMatte"
+                },
+                "center": "-7.486 0.250 -2.006",
+                "radius": 0.25,
+                "_name": "sphere38",
+                "_type": "sphere"
+            },
+            {
+                "shader": {
+                    "_ref": "whiteMatte"
+                },
+                "center": "-6.712 0.250 -3.875",
+                "radius": 0.25,
+                "_name": "sphere39",
+                "_type": "sphere"
+            },
+            {
+                "shader": {
+                    "_ref": "whiteMatte"
+                },
+                "center": "-5.480 0.250 -5.480",
+                "radius": 0.25,
+                "_name": "sphere40",
+                "_type": "sphere"
+            },
+            {
+                "shader": {
+                    "_ref": "whiteMatte"
+                },
+                "center": "-3.875 0.250 -6.712",
+                "radius": 0.25,
+                "_name": "sphere41",
+                "_type": "sphere"
+            },
+            {
+                "shader": {
+                    "_ref": "whiteMatte"
+                },
+                "center": "-2.006 0.250 -7.486",
+                "radius": 0.25,
+                "_name": "sphere42",
+                "_type": "sphere"
+            },
+            {
+                "shader": {
+                    "_ref": "whiteMatte"
+                },
+                "center": "-0.000 0.250 -7.750",
+                "radius": 0.25,
+                "_name": "sphere43",
+                "_type": "sphere"
+            },
+            {
+                "shader": {
+                    "_ref": "whiteMatte"
+                },
+                "center": "2.006 0.250 -7.486",
+                "radius": 0.25,
+                "_name": "sphere44",
+                "_type": "sphere"
+            },
+            {
+                "shader": {
+                    "_ref": "whiteMatte"
+                },
+                "center": "3.875 0.250 -6.712",
+                "radius": 0.25,
+                "_name": "sphere45",
+                "_type": "sphere"
+            },
+            {
+                "shader": {
+                    "_ref": "whiteMatte"
+                },
+                "center": "5.480 0.250 -5.480",
+                "radius": 0.25,
+                "_name": "sphere46",
+                "_type": "sphere"
+            },
+            {
+                "shader": {
+                    "_ref": "whiteMatte"
+                },
+                "center": "6.712 0.250 -3.875",
+                "radius": 0.25,
+                "_name": "sphere47",
+                "_type": "sphere"
+            },
+            {
+                "shader": {
+                    "_ref": "whiteMatte"
+                },
+                "center": "7.486 0.250 -2.006",
+                "radius": 0.25,
+                "_name": "sphere48",
+                "_type": "sphere"
+            }
+        ]
+    }
+}

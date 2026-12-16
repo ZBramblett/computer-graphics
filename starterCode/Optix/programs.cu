@@ -63,11 +63,13 @@ static __forceinline__ __device__ float3 lambertian(const Material &mat, float3 
         const PointLight& light = params.lights[i];
         float3 lightDir = normalize( light.position - hitpoint );
         float lightDis = length(light.position - hitpoint);
+        //light attenuation added for my final render
+        float atten = 1 / (1 + 0.2f * pow(lightDis, 2));
         if (shadowRaygen(hitpoint, lightDir, lightDis)){
             continue;
         }
         float diff = fmaxf( 0.0f, dot( lightDir, normal ) );
-        result += light.intensity * diff * mat.diffuse;
+        result += light.intensity * atten * diff * mat.diffuse;
     }
     return result;
 }
@@ -88,10 +90,12 @@ static __forceinline__ __device__ float3 blinnPhong(const Material &mat, float3 
     if (shadowRaygen(hitpoint, lightDir, lightDis)) {
       continue;
     }
+    //light attenuation added for my final render
+    float atten = 1 / (1 + 0.2f * pow(lightDis, 2));
     float diff = fmaxf(0.0f, dot(lightDir, normal));
     float3 halfVec = normalize(lightDir + viewDir);
     float blinnLighting = pow(fmaxf(0.0f, dot(normal, halfVec)), mat.phongExp);
-    result += light.intensity * (diff * mat.diffuse + mat.specular * blinnLighting);
+    result += light.intensity * atten * (diff * mat.diffuse + mat.specular * blinnLighting);
   }
   return result;
 }
@@ -138,6 +142,7 @@ extern "C" __global__ void __raygen__rg()
     result.z = __uint_as_float( p2 );
 
     // Record results in our output raster
+    // result = result / (1.0f + result); //tone mapping (Commented out because it looked kinda bad lol)
     params.image[idx.y * params.image_width + idx.x] = sutil::make_color( result );
 }
 
